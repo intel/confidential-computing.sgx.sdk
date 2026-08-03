@@ -35,6 +35,7 @@
 #include "sgx_trts.h"
 #include "se_tcrypto_common.h"
 #include "openssl/aes.h"
+#include "openssl/crypto.h"
 #include "openssl/evp.h"
 #include "openssl/err.h"
 #include "ssl_wrapper.h"
@@ -131,6 +132,7 @@ static sgx_status_t aes_gcm_decrypt_internal(const uint8_t *p_key, uint32_t key_
     }
 
     int len = 0;
+    int plaintext_len = 0;
     sgx_status_t ret = SGX_ERROR_UNEXPECTED;
     EVP_CIPHER_CTX *pState = NULL;
     const EVP_CIPHER *chpher = (key_len == SGX_AESGCM_KEY_SIZE ? EVP_aes_128_gcm() : EVP_aes_256_gcm());
@@ -172,6 +174,7 @@ static sgx_status_t aes_gcm_decrypt_internal(const uint8_t *p_key, uint32_t key_
         {
             break;
         }
+        plaintext_len = len;
 
         // Update expected tag value
         //
@@ -196,6 +199,10 @@ static sgx_status_t aes_gcm_decrypt_internal(const uint8_t *p_key, uint32_t key_
     if (pState != NULL)
     {
         EVP_CIPHER_CTX_free(pState);
+    }
+    if (ret != SGX_SUCCESS && plaintext_len > 0)
+    {
+        OPENSSL_cleanse(p_dst, (size_t)plaintext_len);
     }
     memset_s(&l_tag, SGX_AESGCM_MAC_SIZE, 0, SGX_AESGCM_MAC_SIZE);
     return ret;
