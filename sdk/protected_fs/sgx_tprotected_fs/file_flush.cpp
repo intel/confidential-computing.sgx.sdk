@@ -307,6 +307,7 @@ bool protected_fs_file::multi_thread_update_data_nodes()
 	}
 
 	// start threads and record number of threads created
+	// tnum is incremented only after each successful pthread_create, so it is the count of created threads
 	for (tnum = 0; tnum < max_tnum && tnum < node_cnt; tnum++)
 	{
 		thread_inputs[tnum] = {0, file_addr, empty_iv, &queue[tnum]};
@@ -327,8 +328,8 @@ bool protected_fs_file::multi_thread_update_data_nodes()
 			last_error = (result32 != 0) ? result32 : thread_inputs[i].error;
 	}
 
-	// in case of error, queue may not be cleared
-	for (uint32_t i = 0; i < tnum; i++)
+	// in case of error, queues assigned to uncreated threads also need cleanup
+	for (uint32_t i = 0; i < max_tnum; i++)
 	{
 		while (!queue[i].empty())
 		{
