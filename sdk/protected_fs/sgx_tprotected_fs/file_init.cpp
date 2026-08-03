@@ -546,9 +546,13 @@ protected_fs_file::~protected_fs_file()
 		cache.remove_last();
 	}
 
-	// scrub the last encryption key and the session key
+	// scrub encryption keys
 	memset_s(&cur_key, sizeof(sgx_aes_gcm_128bit_key_t), 0, sizeof(sgx_aes_gcm_128bit_key_t));
 	memset_s(&session_master_key, sizeof(sgx_aes_gcm_128bit_key_t), 0, sizeof(sgx_aes_gcm_128bit_key_t));
+	memset_s(&user_kdk_key, sizeof(sgx_aes_gcm_128bit_key_t), 0, sizeof(sgx_aes_gcm_128bit_key_t));
+
+	// scrub root mht plaintext
+	memset_s(&root_mht.plain, sizeof(mht_node_t), 0, sizeof(mht_node_t));
 	
 	// scrub first 3KB of user data and the gmac_key
 	memset_s(&encrypted_part_plain, sizeof(meta_data_encrypted_t), 0, sizeof(meta_data_encrypted_t));
