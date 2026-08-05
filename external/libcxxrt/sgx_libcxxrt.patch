@@ -279,7 +279,7 @@ index 9bcf903..3ba67a6 100644
  	info->emergencyBuffersHeld++;
  	return emergency_buffer + (1024 * buffer);
  }
-@@ -624,15 +787,19 @@ static void emergency_malloc_free(char *ptr)
+@@ -624,15 +787,23 @@ static void emergency_malloc_free(char *ptr)
  	// zero the buffer when allocating it, because the static buffers will
  	// begin life containing 0 values.
  	memset(ptr, 0, 1024);
@@ -300,6 +300,10 @@ index 9bcf903..3ba67a6 100644
 -	pthread_mutex_unlock(&emergency_malloc_lock);
 +#endif
 +	EMERGENCY_MALLOC_UNLOCK();
++	// Mirror emergency_malloc()'s post-unlock increment so the
++	// per-thread counter tracks buffers currently held, not lifetime usage.
++	__cxa_thread_info *info = thread_info();
++	if (info->emergencyBuffersHeld > 0) { info->emergencyBuffersHeld--; }
  }
  
  static char *alloc_or_die(size_t size)
