@@ -498,6 +498,7 @@ file_data_node_t* protected_fs_file::read_data_node()
 	status = sgx_rijndael128GCM_decrypt(&gcm_crypto_data->key, temp_node, NODE_SIZE, file_data_node->plain.data, empty_iv, SGX_AESGCM_IV_SIZE, NULL, 0, &gcm_crypto_data->gmac);
 	if (status != SGX_SUCCESS)
 	{
+		memset_s(&file_data_node->plain, sizeof(data_node_t), 0, sizeof(data_node_t)); // scrub plaintext data on decrypt failure
 		delete file_data_node;
 		last_error = status;
 		if (status == SGX_ERROR_MAC_MISMATCH)
@@ -637,6 +638,7 @@ file_mht_node_t* protected_fs_file::read_mht_node(uint64_t mht_node_number)
 	status = sgx_rijndael128GCM_decrypt(&gcm_crypto_data->key, temp_node, NODE_SIZE, (uint8_t*)&file_mht_node->plain, empty_iv, SGX_AESGCM_IV_SIZE, NULL, 0, &gcm_crypto_data->gmac);
 	if (status != SGX_SUCCESS)
 	{
+		memset_s(&file_mht_node->plain, sizeof(mht_node_t), 0, sizeof(mht_node_t)); // scrub plaintext data on decrypt failure
 		delete file_mht_node;
 		last_error = status;
 		if (status == SGX_ERROR_MAC_MISMATCH)
