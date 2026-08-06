@@ -26,4 +26,4 @@ For repository context see [`../README.md#repository-layout`](../README.md#repos
 **High-level Overview:** `inc/` is the shared header surface, `inc/internal/` is in-tree implementation support, and `src/` is shared implementation code.
 
 - SDK-side makefiles include `common/inc` and `common/inc/internal`, and build artifacts such as `sgx_sign`, `libsgx_dh.a`, `libsgx_ptrace.so`, and simulation artifacts (e.g. `libsgx_urts_sim.so`, `libsgx_trts_sim.a`) pull sources from `common/src`.
-- Enclave-runtime build artifacts (e.g. `libsgx_urts.so`, `liburts_internal.so`, `libsgx_enclave_common.so`) consume headers from `common` (`common/inc` and internal headers where needed), and `libsgx_urts.so` also pulls sources from `common/src`.
+- Enclave-runtime build artifacts (e.g. `libsgx_urts.so`, `libsgx_enclave_common.so`) consume headers from `common` (`common/inc` and internal headers where needed), and `libsgx_urts.so` also pulls sources from `common/src`.

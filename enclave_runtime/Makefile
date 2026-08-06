@@ -6,7 +6,7 @@
 
 # This Makefile will compile enclave_runtime components, including:
 #  - enclave_common static and dynamic library (libsgx_enclave_common.a and libsgx_enclave_common.so)
-#  - uRTS dynamic library (libsgx_urts.so and libsgx_urts_internal.so)
+#  - uRTS dynamic library (libsgx_urts.so)
 #    Note: uRTS depends on enclave_common; both link se_wrapper (libwrapper.a from ../common/se_wrapper/)
 #
 include ../buildenv.mk

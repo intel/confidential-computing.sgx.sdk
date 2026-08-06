@@ -19,13 +19,6 @@ For repository context see [../README.md#repository-layout](../README.md#reposit
 
 - uRTS and enclave_common both link the wrapper library [`libwrapper.a`](../common/se_wrapper/), which is built from [common](../common/src/) OS-abstraction helpers.
 
-> [!NOTE]
-> `liburts_internal.so` is built alongside `libsgx_urts.so` for internal/runtime-private use by the AESM side of the Intel&reg; SGX Platform Software (PSW); see the [Intel&reg; SGX PSW section](../README.md#build-the-intel-sgx-enclave-runtime-packages). In practice, its build differs from the public library mainly because it folds the objects from `libsgx_enclave_common.a` into the shared object, whereas `libsgx_urts.so` links `libsgx_enclave_common` dynamically.[^urts-internal]
-> 
-> Historically, before the [Intel&reg; SGX SDK/PSW 2.28 release](https://github.com/intel/confidential-computing.sgx/releases/tag/sgx_2.28), the analogous internal uRTS code in `enclave_runtime/urts/linux/urts_internal.cpp` also exposed AESM-facing launch helpers such as `init_get_launch_token()`, `sgx_create_le()`, and `is_launch_token_required()` for the deprecated Launch Enclave / whitelist-management flow that 2.28 removed code support for.
-
-[^urts-internal]: Implementation detail: the internal build also uses a separate linker version script, [`urts_internal.lds`](urts/linux/urts_internal.lds), with a narrower export surface than [`urts.lds`](urts/linux/urts.lds).
-
 ## Packaging mapping
 
 - Runtime package content for enclave runtime is defined by:
@@ -41,7 +34,7 @@ For repository context see [../README.md#repository-layout](../README.md#reposit
   - `make enclave_runtime`: builds the uRTS runtime libraries via [`urts/linux`](urts/linux/) (which internally also builds `enclave_common` and `common/se_wrapper` as sub-make dependencies).
   - Package targets include `deb_libsgx_urts`, `rpm_libsgx_urts`, `deb_libsgx_enclave_common`, `rpm_libsgx_enclave_common`.
 - Directory-local targets:
-  - `make -C urts/linux` builds `libsgx_urts.so` and the internal companion `liburts_internal.so`.
+  - `make -C urts/linux` builds `libsgx_urts.so`.
   - `make -C enclave_common` builds `libsgx_enclave_common.so` and `libsgx_enclave_common.a`.
 - Mitigation flavors:
   - Shared build flags in [../buildenv.mk](../buildenv.mk) support `MITIGATION-CVE-2020-0551=LOAD`, `MITIGATION-CVE-2020-0551=CF`, or unset (default).
