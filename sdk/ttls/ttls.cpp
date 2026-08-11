@@ -428,7 +428,18 @@ extern "C" quote3_error_t tee_get_certificate_with_evidence(
 
     } while (0);
 
+    /* The quote buffer's owner differs per path, so the matching
+     * deallocator differs too:
+     *   - non-TDX (QE3): the buffer is allocated here (malloc), so it is
+     *     released here via SGX_TLS_SAFE_FREE.
+     *   - TDX: the buffer is allocated by the TDX attest library (R3AAL)
+     *     inside tdx_att_get_quote(), so it is returned to that library
+     *     via tdx_att_free_quote(). */
+#ifndef TDX_ENV
     SGX_TLS_SAFE_FREE(p_quote);
+#else
+    tdx_att_free_quote(p_quote);
+#endif
     
     /* claims and p_evidece are allocated by cbor_serialize_alloc function */
     /* its default alloc mechanism is by standard lib malloc, realloc, free*/
