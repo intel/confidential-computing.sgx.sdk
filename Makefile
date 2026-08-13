@@ -237,3 +237,24 @@ distclean:
 	git submodule deinit  --all -f
 	$(RM) -rf external/openmp/openmp_code external/protobuf/protobuf_code
 	git submodule update --init --recursive
+
+# Repo-wide `test` and `coverage`. Included down here, not next to buildenv.mk:
+# the file defines a `coverage` target, which would become the default goal.
+include $(CURDIR)/coverage-report.mk
+
+# The root `all` only prints tips, and `make sdk` rebuilds three times with a
+# clean in between, which would wipe the counters.
+COV_GOALS := ut-components
+
+# Spelled out here rather than in the include: CI greps this file for the target.
+.PHONY: test
+test:
+# Discovery reads the git index, so a tree without one would pass silently.
+	@test -n "$(UT_DIRS)" || { echo "no directory declares a 'test' target"; exit 1; }
+	@set -e; for d in $(UT_DIRS); do echo "=== test: $$d"; $(MAKE) -C $$d test; done
+
+# The libraries themselves, not just the test binaries: their sources no test
+# reaches have to reach the report as uncovered.
+.PHONY: ut-components
+ut-components:
+	@set -e; for d in $(UT_DIRS); do $(MAKE) -C $$d all; done

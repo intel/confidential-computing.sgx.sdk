@@ -53,6 +53,13 @@ all: $(LIBNAME) $(LIBUAE_SERVICE_DEPLOY) $(LEGACY_LIBUAE_SERVICE_DEPLOY) | $(BUI
 	@$(foreach lib,$(LIBNAME),$(CP) $(lib) $|;)
 	@$(foreach lib,$(LIBUAE_SERVICE_DEPLOY),$(CP) $(lib) $|;)
 
+.PHONY: unittests test
+unittests:
+	+$(MAKE) -C test all
+
+test:
+	+$(MAKE) -C test test
+
 libsgx_%_sim.so: $(OBJ) -lrdrand
 	$(CXX) $(CXXFLAGS) $^ -shared $(LDUFLAGS) -Wl,--version-script=$(@:_sim.so=.lds) -Wl,--gc-sections $(EXTERNAL_LIB) -o $@
 
@@ -90,6 +97,7 @@ $(BUILD_DIR):
 
 .PHONY: clean
 clean:
+	+$(MAKE) -C test clean
 	@$(RM) *.o
 	@$(RM) ../*.o *.orig
 	@$(RM) $(LIBNAME) $(addprefix $(BUILD_DIR)/,$(LIBNAME))
@@ -102,3 +110,7 @@ endif
 rebuild:
 	$(MAKE) clean
 	$(MAKE) all
+
+# Last, not first: its `coverage` target would otherwise become the default
+# goal ahead of `all`.
+include $(ROOT_DIR)/coverage-report.mk

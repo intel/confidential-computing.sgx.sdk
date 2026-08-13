@@ -50,6 +50,13 @@ LIBWRAPPER := libwrapper.a
 .PHONY: clean all
 all: $(LIBWRAPPER)
 
+.PHONY: unittests test
+unittests:
+	+$(MAKE) -C test all
+
+test:
+	+$(MAKE) -C test test
+
 $(LIBWRAPPER): $(OBJS)
 	$(AR) rcs $@ $^
 
@@ -58,4 +65,9 @@ $(OBJS): %.o: $(COMMON_DIR)/src/%.c
 
 .PHONY: clean
 clean:
+	+$(MAKE) -C test clean
 	@$(RM) $(LIBWRAPPER) $(OBJS)
+
+# Last, not first: its `coverage` target would otherwise become the default
+# goal ahead of `all`.
+include $(ROOT_DIR)/coverage-report.mk

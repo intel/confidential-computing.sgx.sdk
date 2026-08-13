@@ -62,6 +62,13 @@ vpath %.cpp $(DIR1):$(DIR2):$(DIR3):$(DIR4):$(DIR5):$(DIR6)
 all: sgx_sign | $(BUILD_DIR)
 	@$(CP) $< $|
 
+.PHONY: unittests test
+unittests:
+	+$(MAKE) -C test all
+
+test:
+	+$(MAKE) -C test test
+
 $(BUILD_DIR):
 	@$(MKDIR) $@
 
@@ -79,9 +86,14 @@ $(C_OBJS):   %.o: $(DIR2)%.c
 
 .PHONY: clean
 clean:
+	+$(MAKE) -C test clean
 	$(RM) *~ *.o sgx_sign $(BUILD_DIR)/sgx_sign
 	$(MAKE) -C $(LINUX_ENCLAVE_RUNTIME_DIR)/urts/parser/ clean
 
 .PHONY: enclaveparser
 enclaveparser:
 	$(MAKE) -C $(LINUX_ENCLAVE_RUNTIME_DIR)/urts/parser/ SIGN_TOOL=1
+
+# Last, not first: its `coverage` target would otherwise become the default
+# goal ahead of `all`.
+include $(ROOT_DIR)/coverage-report.mk

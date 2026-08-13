@@ -101,6 +101,13 @@ all: $(LIBURTS) | $(BUILD_DIR)
 	@$(LN) $(LIBURTS_FULL)     $|/$(LIBURTS_MAJOR)
 	@$(LN) $(LIBURTS_MAJOR)    $|/$(LIBURTS)
 
+.PHONY: unittests test
+unittests:
+	+$(MAKE) -C test all
+
+test:
+	+$(MAKE) -C test test
+
 $(LIBURTS): $(URTS_OBJ) $(LIBWRAPPER) $(LIBSGX_ENCLAVE_COMMON) ittnotify
 	$(CXX) $(CXXFLAGS) -shared -Wl,-soname=$(LIBURTS_MAJOR) $(LIB) -o $@ $(URTS_OBJ) $(LDFLAGS)
 
@@ -125,6 +132,7 @@ $(BUILD_DIR):
 
 .PHONY: clean
 clean::
+	+$(MAKE) -C test clean
 	@$(RM) *.o $(LIBURTS) \
 		$(BUILD_DIR)/$(LIBURTS)           \
 		$(BUILD_DIR)/$(LIBURTS_FULL)      \
@@ -132,3 +140,7 @@ clean::
 	$(MAKE) -C $(COMMON_DIR)/se_wrapper/                    clean
 	$(MAKE) -C $(LINUX_ENCLAVE_RUNTIME_DIR)/enclave_common/ clean
 	$(MAKE) -C $(VTUNE_DIR)/sdk/src/ittnotify               clean
+
+# Last, not first: its `coverage` target would otherwise become the default
+# goal ahead of `all`.
+include $(ROOT_DIR)/coverage-report.mk

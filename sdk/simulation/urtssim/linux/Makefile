@@ -106,9 +106,16 @@ LDLIBS += -lwrapper $(CRYPTO_LIB) -Wl,-Bdynamic -Wl,-Bsymbolic -lsgx_uae_service
 SONAME = $(LIBURTSSIM_SHARED)
 
 .PHONY: all
-all: $(LIBURTSSIM_SHARED) $(LIBURTS_DEPLOY)| $(BUILD_DIR)
+all: $(LIBURTSSIM_SHARED) $(LIBURTS_DEPLOY) | $(BUILD_DIR)
 	$(CP) $(LIBURTSSIM_SHARED) $|
 	$(CP) $(LIBURTS_DEPLOY) $|
+
+.PHONY: unittests test
+unittests:
+	+$(MAKE) -C test all
+
+test:
+	+$(MAKE) -C test test
 
 $(LIBURTSSIM_SHARED): simasm uinst driver_api wrapper uae_service_sim $(OBJ) $(OBJ6) ittnotify
 	$(CXX) $(CXXFLAGS) -shared -Wl,-soname=$(SONAME) $(OBJ) $(OBJ6) $(LDFLAGS) $(LDLIBS) -o $@
@@ -153,6 +160,7 @@ $(LIBURTS_DEPLOY):../urts_deploy.c
 
 .PHONY: clean
 clean::
+	+$(MAKE) -C test clean
 	@$(RM) *.o $(LIBURTSSIM_SHARED) $(LIBURTS_DEPLOY)
 	@$(RM) $(BUILD_DIR)/$(LIBURTSSIM_SHARED) $(BUILD_DIR)/$(LIBURTS_DEPLOY)
 	$(MAKE) -C $(COMMON_DIR)/se_wrapper                                    clean
@@ -161,3 +169,7 @@ clean::
 	$(MAKE) -C $(SIM_DIR)/uinst/                                           clean
 	$(MAKE) -C $(SIM_DIR)/uae_service_sim/linux                            clean
 	$(MAKE) -C $(VTUNE_DIR)/sdk/src/ittnotify/                             clean
+
+# Last, not first: its `coverage` target would otherwise become the default
+# goal ahead of `all`.
+include $(ROOT_DIR)/coverage-report.mk

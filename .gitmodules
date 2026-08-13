@@ -39,3 +39,7 @@
 	# external code, w/ custom patches applied in-place, so ignore changes-wise (no intent to upstream)
 	ignore = dirty
 
+[submodule "external/gtest/src"]
+	path = external/gtest/src
+	url = https://github.com/google/googletest.git
+	branch = v1.16.x

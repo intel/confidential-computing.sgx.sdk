@@ -37,6 +37,13 @@ TARGET      := libsgx_ptrace.so
 .PHONY: all
 all: $(TARGET) install
 
+.PHONY: unittests test
+unittests:
+	+$(MAKE) -C test all
+
+test:
+	+$(MAKE) -C test test
+
 .PHONY:install
 install: $(TARGET) | $(GDB_OUT_DIR) $(GDB_PLUGINS_FILES)
 	$(CP) $(GDB_PLUGINS_FILES) $(GDB_OUT_DIR)
@@ -59,5 +66,10 @@ $(BUILD_DIR):
 
 .PHONY: clean
 clean:
+	+$(MAKE) -C test clean
 	@$(RM) $(TARGET) $(OBJS) $(BUILD_DIR)/$(TARGET)
 	@$(RM) -r $(GDB_OUT_DIR)
+
+# Last, not first: its `coverage` target would otherwise become the default
+# goal ahead of `all`.
+include $(ROOT_DIR)/coverage-report.mk
