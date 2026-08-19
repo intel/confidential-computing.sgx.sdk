@@ -44,23 +44,22 @@ preparation: dcap_prebuilts
 	git submodule update --init --recursive
 	cd external/openmp/openmp_code && git apply ../0001-Enable-OpenMP-in-SGX.patch >/dev/null 2>&1 ||  git apply ../0001-Enable-OpenMP-in-SGX.patch --check -R
 
-	# TODO refactor to remove duplication with the ./external/protobuf/Makefile.
-	# This Makefile should call ./external/protobuf/Makefile targets instead.
-	# If you are adding a new patch over this one, write your patch's name to .sgx_patched
+# TODO refactor to remove duplication with the ./external/protobuf/Makefile.
+# This Makefile should call ./external/protobuf/Makefile targets instead.
+# If you are adding a new patch over this one, write your patch's name to .sgx_patched
 	@if ! grep -q "sgx_protobuf" external/protobuf/protobuf_code/.sgx_patched 2>/dev/null; then \
 		cd external/protobuf/protobuf_code && \
 		git apply ../sgx_protobuf.patch >/dev/null 2>&1 || git apply ../sgx_protobuf.patch --check -R && \
 		git submodule update --init --recursive; \
 	fi
-	# If you are adding a new patch over this one, write your patch's name to .sgx_patched
+# If you are adding a new patch over this one, write your patch's name to .sgx_patched
 	@if ! grep -q "sgx_abseil" external/protobuf/abseil-cpp/.sgx_patched 2>/dev/null; then \
 		cd external/protobuf/abseil-cpp && \
 		git apply ../sgx_abseil.patch >/dev/null 2>&1 || git apply ../sgx_abseil.patch --check -R; \
 	fi
 	./external/sgx-emm/create_symlink.sh
-	cd external/cbor && cp -r libcbor sgx_libcbor
-	cd external/cbor/libcbor && git apply ../raw_cbor.patch >/dev/null 2>&1 || git apply ../raw_cbor.patch --check -R
-	cd external/cbor/sgx_libcbor && git apply ../sgx_cbor.patch >/dev/null 2>&1 || git apply ../sgx_cbor.patch --check -R
+# cbor prep (patch libcbor in place) is self-contained in its own Makefile; archives build later during 'make sdk'.
+	$(MAKE) -C external/cbor preparation
 	cd external/ippcp_internal/ipp-crypto && git apply ../0001-Cryptography-Primitives-for-SGX.patch > /dev/null 2>&1 || git apply ../0001-Cryptography-Primitives-for-SGX.patch --check -R
 	cd external/ippcp_internal/ipp-crypto && mkdir -p build
 	cd external/libcxxrt/libcxxrt_code && git apply ../sgx_libcxxrt.patch >/dev/null 2>&1 || git apply ../sgx_libcxxrt.patch --check -R

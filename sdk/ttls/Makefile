@@ -21,6 +21,8 @@ endif
 PREBUILT_OPENSSL_PATH ?= $(ROOT_DIR)/prebuilt/dcap/openssl
 CBOR_PATH ?= $(LINUX_EXTERNAL_DIR)/cbor
 CBOR_RELATIVE_PATH ?= ../../external/cbor
+# cbor install trees live under external/cbor/build (see that Makefile).
+CBOR_OUT ?= $(CBOR_PATH)/build
 
 INCLUDE += -I$(COMMON_DIR)/inc/tlibc                                    \
            -I$(COMMON_DIR)/inc/internal                                 \
@@ -33,9 +35,9 @@ INCLUDE += -I$(COMMON_DIR)/inc/tlibc                                    \
 
 INCLUDE_TDX := $(filter-out -I$(PREBUILT_OPENSSL_PATH)/inc,$(INCLUDE))
 
-INCLUDE += -I$(CBOR_PATH)/trusted/include
+INCLUDE += -I$(CBOR_OUT)/trusted/include
 
-INCLUDE_TDX += -I$(CBOR_PATH)/untrusted/include
+INCLUDE_TDX += -I$(CBOR_OUT)/untrusted/include
 
 CXXFLAGS_TDX := $(CXXFLAGS) $(COMMON_LDFLAGS) -fPIC -Werror -Wno-unused-parameter -g
 CXXFLAGS += $(ENCLAVE_CXXFLAGS) -Werror
@@ -50,11 +52,11 @@ OBJ_TDX := $(addprefix tdx_, $(OBJ))
 
 LIBSGX_CBOR = libsgx_cbor.a
 LIBCBOR = libcbor.a
-LIBSGX_CBOR_PATH = $(CBOR_PATH)/trusted/lib
-LIBCBOR_PATH = $(CBOR_PATH)/untrusted/lib
+LIBSGX_CBOR_PATH = $(CBOR_OUT)/trusted/lib
+LIBCBOR_PATH = $(CBOR_OUT)/untrusted/lib
 CBOR_HEADER = cbor.h
-SGXCBOR_INCLUDE = $(CBOR_PATH)/trusted/include
-CBOR_INCLUDE = $(CBOR_PATH)/untrusted/include
+SGXCBOR_INCLUDE = $(CBOR_OUT)/trusted/include
+CBOR_INCLUDE = $(CBOR_OUT)/untrusted/include
 
 LIBNAME := libsgx_ttls.a
 LIBNAME_TDX := libtdx_tls.a
