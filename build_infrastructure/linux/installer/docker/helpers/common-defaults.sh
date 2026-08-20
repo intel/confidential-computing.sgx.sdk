@@ -35,17 +35,25 @@ sd_tries() {
 }
 
 # Run a command with up to $1 total attempts (see sd_tries), returning success on the first that
-# succeeds and the last attempt's exit code otherwise. A stop-gap for flaky network/registry hiccups
-# during `docker build`; wrap each build step individually so only the failed one is retried. Usage:
+# succeeds and the last attempt's exit code otherwise. Waits SD_RETRY_BASE_DELAY seconds (default 2)
+# between attempts, doubling each time (capped at 30s), so transient failures (DinD daemon starting,
+# registry hiccups) get time to recover. Set SD_RETRY_BASE_DELAY=0 to disable. Wrap each build step
+# individually so only the failed one is retried. Usage:
 #   sd_retry "$BUILD_TRIES" build_sample_image
 sd_retry() {
     sd_r_tries=$(sd_tries "$1"); shift
     sd_r_n=1
+    sd_r_delay="${SD_RETRY_BASE_DELAY:-2}"
+    case "$sd_r_delay" in *[!0-9]*) sd_r_delay=2 ;; esac
+    [ "$sd_r_delay" -gt 30 ] && sd_r_delay=30
     while : ; do
         "$@" && return 0
         sd_r_rc=$?
         [ "$sd_r_n" -ge "$sd_r_tries" ] && return "$sd_r_rc"
-        echo "WARNING: attempt $sd_r_n/$sd_r_tries of '$1' failed (rc=$sd_r_rc); retrying..." >&2
+        echo "WARNING: attempt $sd_r_n/$sd_r_tries of '$1' failed (rc=$sd_r_rc); retrying in ${sd_r_delay}s..." >&2
+        sleep "$sd_r_delay"
+        sd_r_delay=$((sd_r_delay * 2))
+        [ "$sd_r_delay" -gt 30 ] && sd_r_delay=30
         sd_r_n=$((sd_r_n + 1))
     done
 }
