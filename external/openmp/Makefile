@@ -1,84 +1,73 @@
 #
-# Copyright (C) 2011-2019 Intel Corporation. All rights reserved.
-#
-# Redistribution and use in source and binary forms, with or without
-# modification, are permitted provided that the following conditions
-# are met:
-#
-#   * Redistributions of source code must retain the above copyright
-#     notice, this list of conditions and the following disclaimer.
-#   * Redistributions in binary form must reproduce the above copyright
-#     notice, this list of conditions and the following disclaimer in
-#     the documentation and/or other materials provided with the
-#     distribution.
-#   * Neither the name of Intel Corporation nor the names of its
-#     contributors may be used to endorse or promote products derived
-#     from this software without specific prior written permission.
-#
-# THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
-# "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
-# LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
-# A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
-# OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
-# SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
-# LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
-# DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
-# THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
-# (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-# OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-#
+# Copyright(c) 2011-2026 Intel Corporation
+# SPDX-License-Identifier: BSD-3-Clause
 #
 
 include ../../buildenv.mk
 
+# Patched OpenMP source (git submodule; the superproject pins the commit, with PREP_CLONE_REF
+# below as the clone fallback).
 OMP_DIR = openmp_code
-LIBOMP = $(OMP_DIR)/final/build/runtime/src/libomp.a
 
-OMP_CONFIG = -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_WORKS=TRUE -DCMAKE_CXX_COMPILER_WORKS=TRUE
-ifdef DEBUG
-	OMP_CONFIG = -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER_WORKS=TRUE -DCMAKE_CXX_COMPILER_WORKS=TRUE
-endif
-ENC_CXXFLAGS = $(patsubst -fpie, -fpic, $(ENCLAVE_CXXFLAGS))
-OMP_CONFIG += -DCMAKE_CXX_FLAGS="$(ENC_CXXFLAGS)"
-OMP_CONFIG += -DSGX_PROGRAM_SEARCH_PATH="$(EXT_BINUTILS_DIR)"
+# Out-of-source cmake build dir and install tree, both under $(OMP_OUT).
+OMP_OUT ?= ./build
+SGX_OMP_DIR = $(OMP_OUT)/trusted
+SGX_OMP_BUILD = $(OMP_OUT)/cmake-trusted
 
-CHECK_SOURCE :=
-ifeq ("$(wildcard $(OMP_DIR)/final)", "")
-CHECK_SOURCE := omp_code
-endif
+# `make install` places the archive here; LIBOMP_LIB_NAME (below) names it libsgx_omp.a.
+# The lib/ subdir is fixed — OpenMP installs to plain lib, never lib64.
+LIBOMP = $(SGX_OMP_DIR)/lib/libsgx_omp.a
 
-.PHONY: all
-all: $(LIBOMP) | $(BUILD_DIR)
+# Base cmake flags. Thin because OpenMP here is built only for the enclave.
+OMP_CONFIG  = -DCMAKE_BUILD_TYPE=$(if $(DEBUG),Debug,Release)  # DEBUG normalized in buildenv.mk (defined/empty)
+
+# Enclave settings on top: the freestanding toolchain plus the inputs the patch reads. Passing
+# them as -D keeps the patch minimal and source-only (its enclave code is gated on BUILD_SGX_OPENMP).
+SGX_OMP_CONFIG  = $(OMP_CONFIG)
+SGX_OMP_CONFIG += -DBUILD_SGX_OPENMP=ON             # enable the patch's enclave-only code
+SGX_OMP_CONFIG += -DLIBOMP_LIB_NAME=libsgx_omp      # name the archive libsgx_omp.a
+SGX_OMP_CONFIG += -DLIBOMP_ENABLE_SHARED=FALSE      # static archive only (no .so in an enclave)
+SGX_OMP_CONFIG += -DLIBOMP_ENABLE_ASSERTIONS=FALSE  # no assert() (enclave has no stdio to report them)
+SGX_OMP_CONFIG += -DCMAKE_C_COMPILER_WORKS=TRUE -DCMAKE_CXX_COMPILER_WORKS=TRUE      # skip cmake's compiler probe (freestanding toolchain)
+SGX_OMP_CONFIG += -DCMAKE_CXX_FLAGS="$(patsubst -fpie, -fpic, $(ENCLAVE_CXXFLAGS))"  # enclave CXXFLAGS, PIC not PIE
+SGX_OMP_CONFIG += -DSGX_PROGRAM_SEARCH_PATH="$(EXT_BINUTILS_DIR)" # mitigated as/ld for the LVI flavors
+
+# Fetch/patch/stamp the source idempotently: set the inputs, then include the shared helper
+# (it defines CHECK_SOURCE/NEED_PATCH and the preparation/check_stale/apply_patch targets).
+PREP_SRC := $(OMP_DIR)
+PREP_PATCH := 0001-Enable-OpenMP-in-SGX.patch
+PREP_PROBE := $(OMP_DIR)/final/CMakeLists.txt
+PREP_CLONE_URL := https://github.com/llvm-mirror/openmp.git
+PREP_CLONE_REF := svn-tags/RELEASE_801
+include ../prepare_submodule.mk
+
+# Pin the default goal so reordering targets can't silently change what a bare `make` builds.
+.DEFAULT_GOAL := all
+
+.PHONY: all preparation
+# Build the enclave archive, then copy it into $(BUILD_DIR) where the SDK collects it for packaging.
+all: check_stale $(CHECK_SOURCE) $(NEED_PATCH) $(LIBOMP) | $(BUILD_DIR)
 	@$(CP) $(LIBOMP) $(BUILD_DIR)/libsgx_omp.a
 
+# Fetch (if needed) and patch the source without building. Honors OFFLINE_BUILD.
+preparation: check_stale apply_patch
 
 $(BUILD_DIR):
 	@$(MKDIR) $@
 
-.PHONY: omp_code
-omp_code:
-ifeq ($(shell git rev-parse --is-inside-work-tree 2> /dev/null), true)
-	git submodule update -f --init --recursive --remote -- $(OMP_DIR)
-else
-	$(RM) -rf openmp_code
-	git clone -b svn-tags/RELEASE_801  https://github.com/llvm-mirror/openmp.git --depth 1 $(OMP_DIR)
-endif
-
-
-$(LIBOMP): $(CHECK_SOURCE)
-ifeq ("$(wildcard $(OMP_DIR)/final/runtime/src/sgx_stub.h)", "")
-	cd openmp_code && git apply ../0001-Enable-OpenMP-in-SGX.patch && cd ..
-endif
-	$(MKDIR) openmp_code/final/build && cd openmp_code/final/build && cmake $(OMP_CONFIG) .. && $(MAKE)
-
+# $(NEED_PATCH) forces fetch/patch before configure (it is empty once the source is stamped).
+# Configure out-of-source, build, then install the archive into $(SGX_OMP_DIR).
+$(LIBOMP): $(NEED_PATCH)
+	@echo "GEN  =>  $(LIBOMP)"
+	@cmake -S $(abspath $(OMP_DIR)/final) -B $(SGX_OMP_BUILD) $(SGX_OMP_CONFIG) -DCMAKE_INSTALL_PREFIX=$(abspath $(SGX_OMP_DIR))
+	@$(MAKE) -C $(SGX_OMP_BUILD)
+	@$(MAKE) -C $(SGX_OMP_BUILD) install
 
 .PHONY: clean
 clean:
-	$(RM) -rf openmp_code/final/build $(BUILD_DIR)/libsgx_omp.a
+	$(RM) -rf $(OMP_OUT) $(BUILD_DIR)/libsgx_omp.a
 
 .PHONY: rebuild
 rebuild:
 	 $(MAKE) clean
 	 $(MAKE) all
-
-

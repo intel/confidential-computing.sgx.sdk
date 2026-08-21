@@ -52,44 +52,20 @@ SGX_CBOR_CONFIG += -DSGX_CBOR_TLIBC_INC=$(abspath $(COMMON_DIR)/inc/tlibc)   # t
 SGX_CBOR_CONFIG += -DSGX_CBOR_COMMON_INC=$(abspath $(COMMON_DIR)/inc)        # SGX common headers
 
 
-# OFFLINE_BUILD=1 forbids network fetches (clone / submodule update); local patch
-# steps still run. Default 0 is fully automatic.
-OFFLINE_BUILD ?= 0
-
-# PREPARATION_FORCE_PATCH=1 is the only path that discards local changes: reset
-# $(CBOR_SRC) and re-apply. Otherwise patching refuses rather than destroy work.
-PREPARATION_FORCE_PATCH ?= 0
-
-# Lock file for the shared prepare/patch steps across parallel flavor builds (see CBOR_LOCK_PREAMBLE).
-CBOR_PREPARE_LOCK = $(abspath ./.sgx_prepare.lock)
-
-# The full stamp id apply_patch records: "<patch> <sha256> <rev>" (rev = libcbor git HEAD,
-# or 'unknown' off-git). Reconstructing it here lets the gate below match the writer exactly.
-STAMP_EXPECTED := $(SGX_CBOR_PATCH) $(shell sha256sum $(SGX_CBOR_PATCH) 2>/dev/null | cut -d' ' -f1) $(shell git -C $(CBOR_SRC) rev-parse HEAD 2>/dev/null || echo unknown)
-
-# 1 when the stamp exists AND matches the current patch sha256 AND libcbor rev; empty if
-# missing or stale (edited patch or a bumped libcbor rev both invalidate it).
-STAMP_CURRENT := $(shell test -f $(SGX_CBOR_STAMP) && \
-	[ "$$(cat $(SGX_CBOR_STAMP) 2>/dev/null)" = "$(STAMP_EXPECTED)" ] && echo 1)
-
-# Parse-time gates: prepare_code if source absent; apply_patch if unpatched, stamp sha/rev
-# stale (an edited patch is caught by a bare `make`), or forced. Both empty on a normal rebuild.
-CHECK_SOURCE :=
-NEED_PATCH :=
-ifeq ("$(wildcard $(CBOR_SRC_PROBE))", "")
-	CHECK_SOURCE := prepare_code
-	NEED_PATCH := apply_patch
-else ifneq ($(STAMP_CURRENT),1)
-	NEED_PATCH := apply_patch
-endif
-ifeq ($(PREPARATION_FORCE_PATCH),1)
-	NEED_PATCH := apply_patch
-endif
+# Idempotent fetch/patch/stamp via the shared BKM: set inputs, include it (it defines
+# CHECK_SOURCE/NEED_PATCH and prepare_code / check_stale / apply_patch). The flock lock is on
+# by default, which cbor needs (ttls + utls patch libcbor concurrently under `make -j`).
+PREP_SRC := $(CBOR_SRC)
+PREP_PATCH := $(SGX_CBOR_PATCH)
+PREP_PROBE := $(CBOR_SRC_PROBE)
+PREP_CLONE_URL := https://github.com/PJK/libcbor.git
+PREP_CLONE_REF := v0.10.2
+include ../prepare_submodule.mk
 
 # Pin the default goal so reordering targets can't silently change what a bare `make` builds.
 .DEFAULT_GOAL := all
 
-.PHONY: all preparation prepare_code check_stale apply_patch cbor_trusted cbor_untrusted
+.PHONY: all preparation cbor_trusted cbor_untrusted
 
 all: check_stale $(CHECK_SOURCE) $(NEED_PATCH) cbor_trusted cbor_untrusted
 	@if test -f $(RAW_LIBCBOR) && test -f $(SGX_LIBCBOR); then \
@@ -103,85 +79,6 @@ all: check_stale $(CHECK_SOURCE) $(NEED_PATCH) cbor_trusted cbor_untrusted
 
 # Fetch (if needed) and patch the source without building. Honors OFFLINE_BUILD.
 preparation: check_stale apply_patch
-
-# flock serializes the shared prep steps across the parallel per-flavor make processes;
-# separate invocations need an OS-level lock (within one, the $(NEED_PATCH) edges order it).
-# Missing flock: warn, continue unlocked.
-CBOR_LOCK_PREAMBLE = \
-	lock_file="$(CBOR_PREPARE_LOCK)"; \
-	if command -v flock >/dev/null 2>&1; then \
-		exec 9>"$$lock_file"; flock 9; \
-	else \
-		echo "WARNING: 'flock' not found; continuing without a CBOR preparation lock (OK for single-threaded 'make preparation'; install util-linux for parallel-safe builds)."; \
-	fi
-
-# OFFLINE_BUILD=1: refuse network fetch; only prepare_code (submodule update / clone)
-# needs the network, so it's the only guarded step.
-CBOR_OFFLINE_GUARD = \
-	if [ "$(OFFLINE_BUILD)" = "1" ]; then \
-		echo "ERROR: OFFLINE_BUILD=1 but external/cbor/$(CBOR_SRC) is missing, and fetching it needs network access."; \
-		echo "       Provide the $(CBOR_SRC) source out-of-band (the patch step then runs offline),"; \
-		echo "       or run the top-level 'make preparation' with OFFLINE_BUILD=0 to fetch it automatically."; \
-		exit 1; \
-	fi
-
-# Fetch when absent: in a superproject `git submodule update -f` checks out the pinned
-# commit; standalone, clone the tag. Drift of a present tree is left to check_stale.
-prepare_code:
-	@$(CBOR_OFFLINE_GUARD); \
-	$(CBOR_LOCK_PREAMBLE); \
-	if [ -f $(CBOR_SRC_PROBE) ]; then \
-		echo "$(CBOR_SRC) already present (a parallel build fetched it); skipping fetch."; exit 0; \
-	fi; \
-	if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then \
-		git submodule update -f --init --recursive -- $(CBOR_SRC); \
-	else \
-		rm -rf $(CBOR_SRC) && git clone -b v0.10.2 https://github.com/PJK/libcbor.git --depth 1 $(CBOR_SRC); \
-	fi
-
-# Non-fatal drift check: warn when the checkout is off the pinned gitlink ('+' from
-# `git submodule status`). The patch never moves HEAD, so no false positive.
-check_stale:
-	@if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then \
-		case "$$(git submodule status -- $(CBOR_SRC) 2>/dev/null)" in \
-			'+'*) echo "WARNING: $(CBOR_SRC) is not at the pinned commit (superproject gitlink); run 'git submodule update --init -- external/cbor/$(CBOR_SRC)' to sync, or commit the new pin." ;; \
-		esac; \
-	fi
-
-# Apply the patch in place, safe by default (never discards local work unless
-# PREPARATION_FORCE_PATCH=1). Decision order:
-#   force=1                -> reset tree, apply, stamp
-#   stamp matches          -> already patched; skip
-#   patch reverses cleanly -> already applied, stamp lost; rewrite stamp
-#   patch applies cleanly  -> apply, stamp
-#   otherwise              -> refuse (local changes / stale patch)
-apply_patch: $(CHECK_SOURCE)
-	@$(CBOR_LOCK_PREAMBLE); \
-	patch_hash="$$(sha256sum $(SGX_CBOR_PATCH) | cut -d' ' -f1)"; \
-	src_rev="$$(git -C $(CBOR_SRC) rev-parse HEAD 2>/dev/null || echo unknown)"; \
-	patch_id="$(SGX_CBOR_PATCH) $$patch_hash $$src_rev"; \
-	stamp="$(SGX_CBOR_STAMP)"; \
-	if [ "$(PREPARATION_FORCE_PATCH)" = "1" ]; then \
-		echo "PREPARATION_FORCE_PATCH=1: resetting $(CBOR_SRC) and re-applying $(SGX_CBOR_PATCH)."; \
-		git -C $(CBOR_SRC) checkout -f -- . && \
-		git -C $(CBOR_SRC) apply ../$(SGX_CBOR_PATCH) && \
-		echo "$$patch_id" > $$stamp; exit $$?; \
-	fi; \
-	if [ -f $$stamp ] && [ "$$(cat $$stamp 2>/dev/null)" = "$$patch_id" ]; then \
-		echo "$(CBOR_SRC) already patched ($$patch_id); skipping."; exit 0; \
-	fi; \
-	if git -C $(CBOR_SRC) apply -R --check ../$(SGX_CBOR_PATCH) >/dev/null 2>&1; then \
-		echo "$(CBOR_SRC) already carries $(SGX_CBOR_PATCH); refreshing stamp ($$patch_id)."; \
-		echo "$$patch_id" > $$stamp; exit 0; \
-	fi; \
-	if git -C $(CBOR_SRC) apply --check ../$(SGX_CBOR_PATCH) >/dev/null 2>&1; then \
-		git -C $(CBOR_SRC) apply ../$(SGX_CBOR_PATCH) && echo "$$patch_id" > $$stamp; exit $$?; \
-	fi; \
-	echo "ERROR: $(CBOR_SRC) will not take $(SGX_CBOR_PATCH) cleanly (local changes, or a"; \
-	echo "       stale/edited patch). Refusing to discard anything. Commit or stash your"; \
-	echo "       changes in external/cbor/$(CBOR_SRC), or re-run with PREPARATION_FORCE_PATCH=1"; \
-	echo "       to reset $(CBOR_SRC) and re-apply the patch."; \
-	exit 1
 
 # $(NEED_PATCH) is empty once stamped, else apply_patch (which pulls prepare_code) — the
 # edge forcing patch/fetch before either domain configures under `make -j`. cmake -B

@@ -42,7 +42,8 @@ preparation: dcap_prebuilts
 # As SDK build needs to clone and patch openmp, we cannot support the mode that download the source from github as zip.
 # Only enable the download from git
 	git submodule update --init --recursive
-	cd external/openmp/openmp_code && git apply ../0001-Enable-OpenMP-in-SGX.patch >/dev/null 2>&1 ||  git apply ../0001-Enable-OpenMP-in-SGX.patch --check -R
+# openmp prep (fetch + patch openmp_code in place) is self-contained in its own Makefile.
+	$(MAKE) -C external/openmp preparation
 
 # TODO refactor to remove duplication with the ./external/protobuf/Makefile.
 # This Makefile should call ./external/protobuf/Makefile targets instead.

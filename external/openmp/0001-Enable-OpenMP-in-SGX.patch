@@ -1,3 +1,51 @@
+From d52b66cb52ecaae6720d59532407b677d151799e Mon Sep 17 00:00:00 2001
+From: Intel Confidential Computing Team <confidential.computing@intel.com>
+Date: Tue, 18 Aug 2026 14:00:00 +0200
+Subject: [PATCH] openmp: enable freestanding in-enclave build
+ (BUILD_SGX_OPENMP)
+
+Build the LLVM OpenMP runtime (RELEASE_801) as a freestanding static
+library usable inside an SGX enclave, gated on BUILD_SGX_OPENMP so the
+stock host build is untouched when the flag is off.
+
+The gated source changes drop the OS/syscall, OMPT and libomptarget
+dependencies, add an sgx_stub shim for the few system primitives the
+runtime needs, and compile freestanding (-nostdinc -fPIC, _OPENMP_SGX).
+Build knobs that carry no source (BUILD_SGX_OPENMP, LIBOMP_ENABLE_SHARED,
+LIBOMP_ENABLE_ASSERTIONS) are passed via -D from the SGX Makefile so this
+patch stays source-only and minimal.
+---
+ final/CMakeLists.txt                          |  7 +-
+ final/cmake/DetectTestCompiler/CMakeLists.txt |  2 +-
+ final/runtime/CMakeLists.txt                  |  6 +-
+ .../runtime/cmake/LibompCheckLinkerFlag.cmake |  2 +-
+ final/runtime/cmake/LibompDefinitions.cmake   |  1 +
+ final/runtime/cmake/LibompHandleFlags.cmake   |  7 ++
+ final/runtime/cmake/config-ix.cmake           |  2 +-
+ final/runtime/src/CMakeLists.txt              |  5 ++
+ final/runtime/src/kmp.h                       | 42 +++++++++-
+ final/runtime/src/kmp_affinity.h              |  4 +
+ final/runtime/src/kmp_config.h.cmake          | 12 +++
+ final/runtime/src/kmp_csupport.cpp            | 12 +++
+ final/runtime/src/kmp_environment.cpp         | 11 ++-
+ final/runtime/src/kmp_ftn_entry.h             | 10 +++
+ final/runtime/src/kmp_global.cpp              |  5 ++
+ final/runtime/src/kmp_i18n.cpp                | 24 +++++-
+ final/runtime/src/kmp_io.cpp                  |  6 ++
+ final/runtime/src/kmp_lock.h                  |  3 +
+ final/runtime/src/kmp_os.h                    | 12 +++
+ final/runtime/src/kmp_runtime.cpp             | 28 ++++++-
+ final/runtime/src/kmp_settings.cpp            | 15 ++++
+ final/runtime/src/kmp_utility.cpp             |  6 ++
+ final/runtime/src/kmp_wrapper_getpid.h        |  4 +
+ final/runtime/src/kmp_wrapper_malloc.h        |  2 +
+ final/runtime/src/sgx_stub.cpp                | 63 +++++++++++++++
+ final/runtime/src/sgx_stub.h                  | 51 ++++++++++++
+ final/runtime/src/z_Linux_util.cpp            | 79 +++++++++++++++++--
+ 27 files changed, 399 insertions(+), 22 deletions(-)
+ create mode 100644 final/runtime/src/sgx_stub.cpp
+ create mode 100644 final/runtime/src/sgx_stub.h
+
 diff --git a/final/CMakeLists.txt b/final/CMakeLists.txt
 index 597eedc..1240260 100644
 --- a/final/CMakeLists.txt
@@ -35,37 +83,10 @@ index c2f408c..2099359 100644
  
  include(CheckCCompilerFlag)
 diff --git a/final/runtime/CMakeLists.txt b/final/runtime/CMakeLists.txt
-index 447b3cd..3d3018c 100644
+index 447b3cd..486ecd6 100644
 --- a/final/runtime/CMakeLists.txt
 +++ b/final/runtime/CMakeLists.txt
-@@ -20,6 +20,8 @@ set(CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/cmake ${CMAKE_MODULE_PATH})
- set(LIBOMP_VERSION_MAJOR 5)
- set(LIBOMP_VERSION_MINOR 0)
- 
-+set(BUILD_SGX_OPENMP TRUE)
-+
- # These include files are in the cmake/ subdirectory
- include(LibompUtils)
- include(LibompGetArchitecture)
-@@ -33,7 +35,7 @@ if(${OPENMP_STANDALONE_BUILD})
-   set(LIBOMP_ARCH ${LIBOMP_DETECTED_ARCH} CACHE STRING
-     "The architecture to build for (x86_64/i386/arm/ppc64/ppc64le/aarch64/mic/mips/mips64).")
-   # Should assertions be enabled?  They are on by default.
--  set(LIBOMP_ENABLE_ASSERTIONS TRUE CACHE BOOL
-+  set(LIBOMP_ENABLE_ASSERTIONS FALSE CACHE BOOL
-     "enable assertions?")
- else() # Part of LLVM build
-   # Determine the native architecture from LLVM.
-@@ -282,7 +284,7 @@ if(LIBOMP_STATS)
- endif()
- 
- # Shared library can be switched to a static library
--set(LIBOMP_ENABLE_SHARED TRUE CACHE BOOL
-+set(LIBOMP_ENABLE_SHARED FALSE CACHE BOOL
-   "Shared library instead of static library?")
- 
- if(WIN32 AND NOT LIBOMP_ENABLE_SHARED)
-@@ -301,8 +303,9 @@ endif()
+@@ -301,8 +301,9 @@ endif()
  
  # OMPT-support defaults to ON for OpenMP 5.0+ and if the requirements in
  # cmake/config-ix.cmake are fulfilled.
@@ -76,7 +97,7 @@ index 447b3cd..3d3018c 100644
    set(OMPT_DEFAULT TRUE)
  endif()
  set(LIBOMP_OMPT_SUPPORT ${OMPT_DEFAULT} CACHE BOOL
-@@ -318,6 +321,9 @@ endif()
+@@ -318,6 +319,9 @@ endif()
  if(LIBOMP_OMPT_SUPPORT AND (${LIBOMP_OMP_VERSION} LESS 50))
    libomp_error_say("OpenMP Tools Interface only available with OpenMP 5.0, LIBOMP_OMP_VERSION is ${LIBOMP_OMP_VERSION}")
  endif()
@@ -1396,3 +1417,6 @@ index aa0302c..f4823b8 100644
  #ifdef USE_LOAD_BALANCE
  
  #if KMP_OS_DARWIN || KMP_OS_NETBSD
+-- 
+2.43.0
+
