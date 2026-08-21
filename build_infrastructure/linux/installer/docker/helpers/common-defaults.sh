@@ -36,9 +36,10 @@ sd_tries() {
 
 # Run a command with up to $1 total attempts (see sd_tries), returning success on the first that
 # succeeds and the last attempt's exit code otherwise. Waits SD_RETRY_BASE_DELAY seconds (default 2)
-# between attempts, doubling each time (capped at 30s), so transient failures (DinD daemon starting,
-# registry hiccups) get time to recover. Set SD_RETRY_BASE_DELAY=0 to disable. Wrap each build step
-# individually so only the failed one is retried. Usage:
+# between attempts, doubling each time (capped at 30s, with jitter to desync concurrent jobs), so
+# transient failures (DinD daemon starting, registry hiccups) get time to recover. Detects BuildKit
+# frontend crashes and resets builder state before retry. Set SD_RETRY_BASE_DELAY=0 to disable sleep.
+# Wrap each build step individually so only the failed one is retried. Usage:
 #   sd_retry "$BUILD_TRIES" build_sample_image
 sd_retry() {
     sd_r_tries=$(sd_tries "$1"); shift
@@ -46,12 +47,40 @@ sd_retry() {
     sd_r_delay="${SD_RETRY_BASE_DELAY:-2}"
     case "$sd_r_delay" in *[!0-9]*) sd_r_delay=2 ;; esac
     [ "$sd_r_delay" -gt 30 ] && sd_r_delay=30
+    sd_r_tmperr=$(mktemp 2>/dev/null) || sd_r_tmperr=/tmp/sd_retry_err_$$
+    sd_r_tmprc=$(mktemp 2>/dev/null)  || sd_r_tmprc=/tmp/sd_retry_rc_$$
+    # No trap here: sd_retry is a function, so a trap would clobber the caller's EXIT/INT/TERM
+    # handler (e.g. sd_cleanup_local_artifacts). Both return paths rm the temp files explicitly.
     while : ; do
-        "$@" && return 0
-        sd_r_rc=$?
-        [ "$sd_r_n" -ge "$sd_r_tries" ] && return "$sd_r_rc"
-        echo "WARNING: attempt $sd_r_n/$sd_r_tries of '$1' failed (rc=$sd_r_rc); retrying in ${sd_r_delay}s..." >&2
-        sleep "$sd_r_delay"
+        # Run live: stdout passes through untouched, stderr is streamed AND tee'd to a file so we can
+        # match the BuildKit crash signature. The command runs in the pipe's subshell (fine -- it's an
+        # external `docker` invocation); its true exit code is shuttled out via fd4 to a file (a piped
+        # command's own $? is tee's), and the `&&/||` capture keeps its failure from tripping `set -e`.
+        { { "$@" && echo 0 >&4 || echo "$?" >&4; } 2>&1 1>&3 | tee "$sd_r_tmperr" >&2; } 3>&1 4>"$sd_r_tmprc"
+        sd_r_rc=$(cat "$sd_r_tmprc" 2>/dev/null); : "${sd_r_rc:=1}"
+        [ "$sd_r_rc" = 0 ] && { rm -f "$sd_r_tmperr" "$sd_r_tmprc"; return 0; }
+        [ "$sd_r_n" -ge "$sd_r_tries" ] && { rm -f "$sd_r_tmperr" "$sd_r_tmprc"; return "$sd_r_rc"; }
+        # BuildKit frontend crashes are deterministic against a wedged builder, so a plain retry just
+        # re-hits it; reset the builder state before the next attempt.
+        if grep -qi 'frontend grpc server closed\|failed to solve: .*frontend\|buildkit.*rpc error' "$sd_r_tmperr" 2>/dev/null; then
+            echo "WARNING: detected BuildKit frontend failure; resetting builder state..." >&2
+            # Targeted prune (exec.cachemount + internal state); fall back to a full prune if the
+            # filters are unsupported. Never fatal (older Docker may lack `docker builder`).
+            if ! docker builder prune --force --filter type=exec.cachemount --filter type=internal 2>/dev/null; then
+                docker builder prune --force 2>/dev/null || true
+            fi
+        fi
+        # Jitter the delay ±25% to desync concurrent jobs (POSIX sh has no $RANDOM; hash $$+attempt).
+        # Skip for delay < 2 (too small for the integer arithmetic, or disabled via SD_RETRY_BASE_DELAY=0).
+        if [ "$sd_r_delay" -ge 2 ]; then
+            sd_r_span=$((sd_r_delay / 2))
+            sd_r_jittered=$((sd_r_delay - sd_r_delay / 4 + ($$ + sd_r_n) % sd_r_span))
+            [ "$sd_r_jittered" -lt 1 ] && sd_r_jittered=1
+        else
+            sd_r_jittered="$sd_r_delay"
+        fi
+        echo "WARNING: attempt $sd_r_n/$sd_r_tries of '$1' failed (rc=$sd_r_rc); retrying in ${sd_r_jittered}s..." >&2
+        sleep "$sd_r_jittered"
         sd_r_delay=$((sd_r_delay * 2))
         [ "$sd_r_delay" -gt 30 ] && sd_r_delay=30
         sd_r_n=$((sd_r_n + 1))
