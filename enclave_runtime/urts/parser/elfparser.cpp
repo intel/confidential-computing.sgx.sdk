@@ -819,7 +819,16 @@ bool ElfParser::get_reloc_bitmap(std::vector<uint8_t>& bitmap)
     if (max_rva_sec == NULL)
         return false;
 
+    if(max_rva_sec->get_rva() > UINT64_MAX - max_rva_sec->virtual_size())
+        return false;
     image_size = max_rva_sec->get_rva() + max_rva_sec->virtual_size();
+    // Check for potential integer overflow before calculating page count
+    if (image_size > UINT64_MAX - (SE_PAGE_SIZE - 1))
+        return false;
+
+    const uint64_t page_count = (image_size + (SE_PAGE_SIZE - 1)) >> SE_PAGE_SHIFT;
+    if (page_count == 0)
+        return false;
 
     // NOTE:
     //  Current enclave size is not beyond 64G, so the type-casting from (uint64>>15) to (size_t) is OK.
@@ -827,7 +836,11 @@ bool ElfParser::get_reloc_bitmap(std::vector<uint8_t>& bitmap)
     //  It only impacts the enclave signing process. (32bit signing tool to sign 64 bit enclaves)
 
     // allocate bitmap
-    bitmap.resize((size_t)((((image_size + (SE_PAGE_SIZE - 1)) >> SE_PAGE_SHIFT) + 7) / 8));
+    const uint64_t bitmap_size_u64 = (page_count + 7) / 8;
+    if (bitmap_size_u64 > static_cast<uint64_t>(SIZE_MAX))
+        return false;
+
+    bitmap.resize(static_cast<size_t>(bitmap_size_u64));
 
     for (unsigned idx = 0; idx < ARRAY_LENGTH(rel); idx += 2)
     {
@@ -847,6 +860,14 @@ bool ElfParser::get_reloc_bitmap(std::vector<uint8_t>& bitmap)
             ElfW(Addr) reloc_addr = rel_entry->r_offset;
             uint64_t page_frame = (uint64_t)(reloc_addr >> SE_PAGE_SHIFT);
 
+            // Relocation target must be within enclave virtual image range.
+            if (reloc_addr >= image_size || page_frame >= page_count)
+                return false;
+
+            size_t byte_index = static_cast<size_t>(page_frame / 8);
+            if (byte_index >= bitmap.size())
+                return false;
+
             // NOTE:
             //  Current enclave size is not beyond 64G, so the type-casting from (uint64>>15) to (size_t) is OK.
             //  In the future, if the max enclave size is extended to beyond 1<<49, this type-casting will not work.
@@ -854,13 +875,20 @@ bool ElfParser::get_reloc_bitmap(std::vector<uint8_t>& bitmap)
 
             // If there is more than one relocation in one page, then "|" works as there
             // is only one relocation in one page.
-            bitmap[(size_t)(page_frame/8)] = (uint8_t)(bitmap[(size_t)(page_frame/8)] | (uint8_t)(1 << (page_frame % 8)));
+            bitmap[byte_index] = static_cast<uint8_t>(bitmap[byte_index] | static_cast<uint8_t>(1U << (page_frame % 8)));
 
             // Check if the relocation across boundary
             if ((reloc_addr & (SE_PAGE_SIZE - 1)) > (SE_PAGE_SIZE - sizeof(sys_word_t)))
             {
                 page_frame++;
-                bitmap[(size_t)(page_frame/8)] = (uint8_t)(bitmap[(size_t)(page_frame/8)] | (uint8_t)(1 << (page_frame % 8)));
+                if (page_frame >= page_count)
+                    return false;
+
+                byte_index = static_cast<size_t>(page_frame / 8);
+                if (byte_index >= bitmap.size())
+                    return false;
+
+                bitmap[byte_index] = static_cast<uint8_t>(bitmap[byte_index] | static_cast<uint8_t>(1U << (page_frame % 8)));
             }
         }
     }
