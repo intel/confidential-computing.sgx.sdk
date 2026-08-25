@@ -4,7 +4,7 @@
 # SPDX-License-Identifier: BSD-3-Clause
 #
 
-set -e
+set -euo pipefail
 
 SCRIPT_DIR=$(dirname "$0")
 ROOT_DIR="${SCRIPT_DIR}/../../../../.."
@@ -63,7 +63,7 @@ cp ${LINUX_INSTALLER_COMMON_DIR}/gen_source/gen_source.py ${SCRIPT_DIR}
 # Copy the files according to the BOM
 python3 ${SCRIPT_DIR}/gen_source.py --bom=BOMs/sdk_base.txt --deliverydir=${ROOT_DIR}
 python3 ${SCRIPT_DIR}/gen_source.py --bom=BOMs/sdk_${ARCH}.txt --deliverydir=${ROOT_DIR} --cleanup=false
-if [ "$1" = "cve-2020-0551" ]; then 
+if [ "${1:-}" = "cve-2020-0551" ]; then 
     python3 ${SCRIPT_DIR}/gen_source.py --bom=BOMs/sdk_cve_2020_0551_load.txt --deliverydir=${ROOT_DIR} --cleanup=false
     python3 ${SCRIPT_DIR}/gen_source.py --bom=BOMs/sdk_cve_2020_0551_cf.txt --deliverydir=${ROOT_DIR} --cleanup=false
 fi
@@ -73,7 +73,35 @@ python3 ${SCRIPT_DIR}/gen_source.py --bom=../licenses/BOM_license.txt --delivery
 # installed consumers can query $(INSTALLED_SGX_SDK_VERSION) / $(call REQUIRE_SGX_SDK_VERSION,X).
 sed -i "s:@SDK_PKG_VERSION@:$SDK_PKG_VERSION:" ${INSTALL_PATH}/package/buildenv.mk
 
-# Create the tarball
+# Create the tarball, reproducibly: C locale + pinned member order, mtime,
+# ownership, perms, and archive format so identical content yields a byte-
+# identical .bin. mtime tracks the last commit (SOURCE_DATE_EPOCH; caller
+# override wins, else 0). See GNU tar, "Making tar Archives More Reproducible":
+# https://www.gnu.org/software/tar/manual/html_node/Reproducibility.html
+SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-$(git -C "${ROOT_DIR}" log -1 --format=%ct 2>/dev/null || echo 0)}"
+
+# --sort/--clamp-mtime need GNU tar >= 1.28. Every supported build OS ships newer
+# (Debian 10 has 1.30); guard so an older or non-GNU tar fails loud instead of
+# with an opaque "unrecognized option".
+tar_version_line=$(tar --version 2>/dev/null | head -n1)
+tar_version=$(printf '%s\n' "${tar_version_line}" | grep -oE '[0-9]+\.[0-9]+' | head -n1)
+if [[ "${tar_version_line}" != *"GNU tar"* ]] || \
+   [[ "$(printf '%s\n1.28\n' "${tar_version}" | sort -V | head -n1)" != "1.28" ]]; then
+    echo "ERROR: reproducible packaging requires GNU tar >= 1.28, found: ${tar_version_line:-none}" >&2
+    exit 1
+fi
+
 pushd ${INSTALL_PATH} &> /dev/null
-tar -zcvf ${TARBALL_NAME} *
+# clamp-mtime is a no-op here (staged files are freshly copied, always newer than
+# the epoch) but harmless and keeps us literal to the GNU guidance.
+# --exclude the output tarball: piping through gzip means tar writes to stdout,
+# so it can't self-detect its own archive and would sweep a stale ${TARBALL_NAME}
+# from a reused workdir into itself ("file changed as we read it", racy/fatal).
+LC_ALL=C tar --sort=name --format=posix \
+    --pax-option='exthdr.name=%d/PaxHeaders/%f,delete=atime,delete=ctime' \
+    --mtime="@${SOURCE_DATE_EPOCH}" --clamp-mtime \
+    --numeric-owner --owner=0 --group=0 \
+    --mode='go+u,go-w' \
+    --exclude="${TARBALL_NAME}" \
+    -cvf - * | gzip --no-name --best > ${TARBALL_NAME}
 popd &> /dev/null
