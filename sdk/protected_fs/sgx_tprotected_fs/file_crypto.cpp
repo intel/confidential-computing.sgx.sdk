@@ -56,7 +56,8 @@ typedef struct {
 
 bool protected_fs_file::generate_secure_blob(sgx_aes_gcm_128bit_key_t* key, const char* label, uint64_t physical_node_number, sgx_aes_gcm_128bit_tag_t* output)
 {
-	kdf_input_t buf = {0, "", 0, "", 0};
+	kdf_input_t buf;
+	memset_s(&buf, sizeof(kdf_input_t), 0, sizeof(kdf_input_t));
 
 	uint32_t len = (uint32_t)strnlen(label, MAX_LABEL_LEN + 1);
 	if (len > MAX_LABEL_LEN)
@@ -108,7 +109,8 @@ bool protected_fs_file::generate_secure_blob(sgx_aes_gcm_128bit_key_t* key, cons
 
 bool protected_fs_file::generate_secure_blob_from_user_kdk(bool restore)
 {
-	kdf_input_t buf = {0, "", 0, "", 0};
+	kdf_input_t buf;
+	memset_s(&buf, sizeof(kdf_input_t), 0, sizeof(kdf_input_t));
 	sgx_status_t status = SGX_SUCCESS;
 
 	// index
