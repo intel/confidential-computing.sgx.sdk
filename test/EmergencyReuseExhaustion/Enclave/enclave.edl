@@ -1,0 +1,44 @@
+/*
+ * Copyright (C) 2026 Intel Corporation. All rights reserved.
+ *
+ * SPDX-License-Identifier: BSD-3-Clause
+ */
+
+/* enclave.edl - interface for the emergency-buffer reuse regression test.
+ *
+ * Only scalar parameters/returns are used on purpose: the trusted bridges for
+ * these must not allocate enclave heap, since the whole test runs with the heap
+ * deliberately exhausted.
+ */
+
+enclave {
+
+    trusted {
+        /*
+         * Drain the enclave heap down to its last small fragment so that an
+         * ordinary malloc (and therefore a C++ throw's exception-object
+         * allocation) fails. Returns the number of blocks held, or 0 if the
+         * heap could not be exhausted.
+         */
+        public uint64_t ecall_exhaust_heap(void);
+
+        /*
+         * On a SINGLE TCS (this whole loop runs inside one ECALL), perform
+         * 'rounds' *sequential* throw/catch cycles while the heap stays
+         * exhausted. Each cycle allocates one emergency buffer and frees it
+         * again on catch, so at most one buffer is ever live -- the physical
+         * 16-slot pool is never close to full. Returns the number of rounds
+         * that were caught and verified correctly (should equal 'rounds').
+         *
+         * This guards the per-thread emergency-buffer accounting: without the
+         * decrement in emergency_malloc_free(), emergencyBuffersHeld only ever
+         * climbs, and the 5th throw on a TCS is refused (emergency_malloc
+         * returns 0) -> alloc_or_die -> std::terminate. Pass 'rounds' > 4 to
+         * exercise it.
+         */
+        public uint64_t ecall_reuse_emergency_buffers(uint64_t rounds);
+
+        /* Free everything ecall_exhaust_heap() was holding. */
+        public void ecall_release_heap(void);
+    };
+};

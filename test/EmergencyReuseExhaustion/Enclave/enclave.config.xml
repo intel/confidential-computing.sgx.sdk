@@ -1,0 +1,16 @@
+<EnclaveConfiguration>
+  <ProdID>0</ProdID>
+  <ISVSVN>0</ISVSVN>
+  <StackMaxSize>0x40000</StackMaxSize>
+  <!-- Deliberately small. The test drains this heap to force the emergency
+       exception-buffer path, so keeping it small makes exhaustion cheap and
+       bounded (~1 MiB of enclave heap, regardless of host RAM). -->
+  <HeapMaxSize>0x100000</HeapMaxSize>
+  <!-- Single-threaded test: the whole throw/catch loop runs inside one ECALL on
+       one TCS. Two TCS is plenty (one for the enclave-creation thread). -->
+  <TCSNum>2</TCSNum>
+  <TCSPolicy>1</TCSPolicy>
+  <DisableDebug>0</DisableDebug>
+  <MiscSelect>0</MiscSelect>
+  <MiscMask>0xFFFFFFFF</MiscMask>
+</EnclaveConfiguration>

@@ -1,0 +1,10 @@
+# Build output from a test directory; `make clean` removes the same set. The
+# repository-root .gitignore already covers *.o, *.so and the edger8r-generated
+# *_u.* / *_t.* — these are the rest. Patterns follow SampleCode/.gitignore,
+# which covers the same artifacts for the samples.
+**/app
+**/.config*
+
+# Disposable enclave signing key: each test generates its own on first build
+# (openssl genrsa). Not a secret, but never something to commit.
+**/*_test.pem

@@ -258,3 +258,9 @@ test:
 .PHONY: ut-components
 ut-components:
 	@set -e; for d in $(UT_DIRS); do $(MAKE) -C $$d all; done
+
+# Separate from `test`: these drive an INSTALLED SDK end-to-end, so they need
+# `make sdk_install_pkg` and its installer run first, which the unit tests do not.
+.PHONY: functest
+functest:
+	@$(CURDIR)/test/run_tests.sh

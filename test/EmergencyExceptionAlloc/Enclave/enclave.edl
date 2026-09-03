@@ -1,0 +1,49 @@
+/*
+ * Copyright (C) 2026 Intel Corporation. All rights reserved.
+ *
+ * SPDX-License-Identifier: BSD-3-Clause
+ */
+
+/* enclave.edl - interface for the emergency-exception-buffer regression test.
+ *
+ * Only scalar parameters/returns are used on purpose: the trusted bridges for
+ * these must not allocate enclave heap, since the whole test runs with the heap
+ * deliberately exhausted.
+ */
+
+enclave {
+
+    trusted {
+        /*
+         * Drain the enclave heap down to its last small fragment so that an
+         * ordinary malloc (and therefore a C++ throw's exception-object
+         * allocation) fails. Returns the number of blocks held, or 0 if the
+         * heap could not be exhausted.
+         */
+        public uint64_t ecall_exhaust_heap(void);
+
+        /*
+         * On the calling TCS, perform a single nested throw/catch 'depth' levels
+         * deep while the heap stays exhausted, so every exception object must
+         * come from the static emergency buffer pool -- and several buffers are
+         * held at once (nesting), exercising the per-TCS held-count. Returns 1 if
+         * the whole nest was caught and verified correctly.
+         *
+         * NOTE: kept to a single nested throw per TCS on purpose.
+         * emergency_malloc() refuses a thread's 5th concurrently-held buffer,
+         * so 'depth' must stay <= 4. Sequential reuse beyond that is covered by
+         * the EmergencyReuseExhaustion test.
+         */
+        public uint64_t ecall_throw_nested_under_pressure(uint64_t depth);
+
+        /* Free everything ecall_exhaust_heap() was holding. */
+        public void ecall_release_heap(void);
+
+        /*
+         * After the heap has been released, confirm a plain throw/catch works
+         * again (the emergency path must leave the runtime consistent).
+         * Returns 1 on success.
+         */
+        public uint64_t ecall_verify_recovered(void);
+    };
+};

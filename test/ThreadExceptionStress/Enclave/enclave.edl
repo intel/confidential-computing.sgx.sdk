@@ -1,0 +1,26 @@
+/*
+ * Copyright (C) 2026 Intel Corporation. All rights reserved.
+ *
+ * SPDX-License-Identifier: BSD-3-Clause
+ */
+
+/* enclave.edl - interface for the thread/exception stress regression test. */
+
+enclave {
+
+    trusted {
+        /*
+         * Run 'rounds' iterations of throw/catch inside the enclave on the
+         * calling TCS. Returns the number of exceptions that were caught (which
+         * must equal 'rounds'); any other value signals corrupted per-TCS
+         * exception state.
+         */
+        public uint64_t ecall_throw_catch_loop(uint64_t rounds);
+    };
+
+    untrusted {
+        /* Emit a line from inside the enclave (keeps the worker threads busy
+         * across the enclave boundary while they hammer the exception path). */
+        void ocall_report([in, string] const char* msg);
+    };
+};
