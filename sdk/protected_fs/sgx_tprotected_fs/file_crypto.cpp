@@ -32,6 +32,7 @@
 #include "protected_fs_file.h"
 #include <tseal_migration_attr.h>
 
+#include <stddef.h>
 #include <sgx_utils.h>
 #include <sgx_trts.h>
 
@@ -41,16 +42,34 @@
 
 #define MAX_LABEL_LEN 64
 
+// CMAC'd as a raw byte range, so the layout itself is key-derivation input. Naming the padding
+// pins that layout to a single definition on every ABI - as the on-disk structures already do via
+// pack(1) - so the same inputs derive the same key whatever the enclave was compiled for.
 typedef struct {
 	uint32_t index;
 	char label[MAX_LABEL_LEN];
+	uint32_t reserved_0;
 	uint64_t node_number; // context 1
 	union { // context 2
 		sgx_cmac_128bit_tag_t nonce16;
 		sgx_key_id_t nonce32;
 	};
 	uint32_t output_len; // in bits
+	uint32_t reserved_1;
 } kdf_input_t;
+
+static_assert(sizeof(kdf_input_t) == sizeof(uint32_t) + MAX_LABEL_LEN + sizeof(uint32_t)
+	+ sizeof(uint64_t) + sizeof(sgx_key_id_t) + sizeof(uint32_t) + sizeof(uint32_t),
+	"kdf_input_t must not contain implicit padding - it is used as key derivation input");
+
+// Every offset below is an input to the derived key, so changing one changes all existing keys.
+static_assert(offsetof(kdf_input_t, index) == 0, "kdf_input_t layout changed");
+static_assert(offsetof(kdf_input_t, label) == 4, "kdf_input_t layout changed");
+static_assert(offsetof(kdf_input_t, reserved_0) == 68, "kdf_input_t layout changed");
+static_assert(offsetof(kdf_input_t, node_number) == 72, "kdf_input_t layout changed");
+static_assert(offsetof(kdf_input_t, nonce32) == 80, "kdf_input_t layout changed");
+static_assert(offsetof(kdf_input_t, output_len) == 112, "kdf_input_t layout changed");
+static_assert(offsetof(kdf_input_t, reserved_1) == 116, "kdf_input_t layout changed");
 
 #define MAX_MASTER_KEY_USAGES 65536
 
