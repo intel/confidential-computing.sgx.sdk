@@ -315,11 +315,20 @@ endif
 
 MITIGATION_CFLAGS += $(MITIGATION_ASFLAGS)
 
-# fcf-protection is not compatible with MITIGATION
-ifneq ($(MITIGATION_RET), 1)
-    CFLAGS   += $(CET_FLAGS)
-    CXXFLAGS += $(CET_FLAGS)
-endif
+# Enable Intel CET (IBT + SHSTK) in every flavor. These flags go on the shared
+# CFLAGS/CXXFLAGS and target the untrusted host binaries. Trusted (enclave)
+# makefiles append ENCLAVE_CFLAGS onto the same vars, but that does not enable
+# enclave CET: the mitigation flavors cancel it via ENCLAVE_CFLAGS' trailing
+# -fcf-protection=none (last wins), and in the default flavor the endbr pads are
+# an inert no-op (trts asm carries no .note.gnu.property, so the psABI AND-merge
+# drops the property from the enclave image, and the sign tool leaves CET
+# un-required). CET is compatible with the CVE-2020-0551 (LVI) return thunk: GCC
+# emits the endbr64 pads and .note.gnu.property markers without touching a single
+# LVI instruction, so the old `ifneq ($(MITIGATION_RET), 1)` gate was unwarranted
+# - and collateral: the untrusted mitigation-flavor archives (libsgx_utls.a,
+# libtdx_tls.a) carry no return thunk at all, yet the gate stripped their CET.
+CFLAGS   += $(CET_FLAGS)
+CXXFLAGS += $(CET_FLAGS)
 
 # Optional: the QA tests include this file from their own trees, where ROOT_DIR
 # is not the repository root and there is nothing to instrument.
