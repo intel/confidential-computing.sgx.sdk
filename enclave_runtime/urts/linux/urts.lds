@@ -21,6 +21,14 @@
         sgx_trace_logger_callback;
         sgx_trace_loglevel;
 	sgx_get_enclave_file_handle;
+        /* Internal hooks the sgx-gdb enclave-debug plugin resolves by name;
+           exported so they survive strip in .dynsym and stay resolvable against
+           the packaged (stripped) libsgx_urts.so. */
+        sgx_debug_load_state_add_element;
+        sgx_debug_unload_state_remove_element;
+        notify_gdb_to_update;
+        urts_add_tcs;
+        g_debug_enclave_info_list;
     local:
         *;
 };
