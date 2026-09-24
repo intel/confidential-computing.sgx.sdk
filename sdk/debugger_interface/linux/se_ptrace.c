@@ -46,6 +46,8 @@
 #include <fcntl.h>
 #include <elf.h>
 #include <assert.h>
+#include <limits.h>
+#include <string.h>
 
 #include <signal.h>
 #include <sys/wait.h>
@@ -60,8 +62,6 @@
 #define SSA2USER_REG(to, from, name) to->e##name = from.e##name
 #define USER_REG2SSA(to, from, name) to.e##name = from->e##name
 #endif
-
-#define XSTATE_MAX_SIZE 832
 
 typedef enum _direction_t
 {
@@ -297,6 +297,30 @@ static inline int get_ssa_xstate(pid_t pid, long tcs_addr, int len, char *buf)
 static inline int set_ssa_xstate(pid_t pid, long tcs_addr, int len, char *buf)
 {
     return write_ssa(pid, tcs_addr, FORWARD, 0, len, buf);
+}
+
+//Return the enclave's XSAVE region size in bytes, or 0 when it can't be
+//reliably determined (elf32-on-x64 legacy TD layout, or a read error) so the
+//caller keeps the historical, unclamped behavior.
+static int get_enclave_xsave_size(pid_t pid, long tcs_addr)
+{
+    tcs_t tcs;
+    thread_data_t td;
+
+    if(!se_read_process_mem(pid, (void *)tcs_addr, (void *)&tcs, 72, NULL))
+        return 0;
+    long ssa_start = tcs_addr + TCS_SIZE;
+    long td_start = ssa_start - tcs.ossa + tcs.ofs_base;
+    if(!se_read_process_mem(pid, (void *)td_start, (void *)&td, sizeof(thread_data_t), NULL))
+        return 0;
+#ifdef __x86_64__
+    //elf32 TD uses a different layout; xsave_size isn't at a known-good offset.
+    if(ELFCLASS32 == get_exec_class(pid))
+        return 0;
+#endif
+    if(td.xsave_size == 0 || td.xsave_size > (sys_word_t)INT_MAX)
+        return 0;
+    return (int)td.xsave_size;
 }
 
 static int get_enclave_gregs(pid_t pid, struct user_regs_struct *regs, long tcs_addr)
@@ -574,11 +598,26 @@ static long int get_regset(pid_t pid, void* addr, void* data)
             return -1;
         }
         struct iovec *iov = (struct iovec *)data;
-        if(iov->iov_base && iov->iov_len
-                && get_ssa_xstate(pid, regs.REG(bx), iov->iov_len, (char *)iov->iov_base))
+        if(!iov->iov_base || !iov->iov_len)
+            return -1;
+        size_t req_len = iov->iov_len;
+        //The length narrows to int below; reject what wouldn't survive the cast.
+        if(req_len > (size_t)INT_MAX)
+            return -1;
+        size_t copy_len = req_len;
+        //gdb sizes NT_X86_XSTATE from the *host* xsave width, which can exceed
+        //the enclave's SSA XSAVE region (e.g. a KVM guest exposes AMX but the
+        //enclave doesn't). Serve only the enclave's real state and zero the
+        //tail so the read still succeeds; the saved XSTATE_BV already gates
+        //which components gdb reads back.
+        int xsave_size = get_enclave_xsave_size(pid, regs.REG(bx));
+        if(xsave_size > 0 && (size_t)xsave_size < req_len)
         {
-            return 0;
+            copy_len = (size_t)xsave_size;
+            memset((char *)iov->iov_base + copy_len, 0, req_len - copy_len);
         }
+        if(get_ssa_xstate(pid, regs.REG(bx), (int)copy_len, (char *)iov->iov_base))
+            return 0;
         else
             return -1;
     }
@@ -607,11 +646,20 @@ static long int set_regset(pid_t pid, void* addr, void* data)
             return -1;
         }
         struct iovec *iov = (struct iovec *)data;
-        if(iov->iov_base && iov->iov_len
-                && set_ssa_xstate(pid, regs.REG(bx), iov->iov_len, (char *)iov->iov_base))
-        {
+        if(!iov->iov_base || !iov->iov_len)
+            return -1;
+        size_t copy_len = iov->iov_len;
+        //The length narrows to int below; reject what wouldn't survive the cast.
+        if(copy_len > (size_t)INT_MAX)
+            return -1;
+        //Never write past the enclave's XSAVE region: the bytes beyond it are
+        //SSA padding and the GPRSGX area at the end of the frame. gdb may hand
+        //us a host-sized (larger) buffer whose tail is meaningless here.
+        int xsave_size = get_enclave_xsave_size(pid, regs.REG(bx));
+        if(xsave_size > 0 && (size_t)xsave_size < copy_len)
+            copy_len = (size_t)xsave_size;
+        if(set_ssa_xstate(pid, regs.REG(bx), (int)copy_len, (char *)iov->iov_base))
             return 0;
-        }
         else
             return -1;
     }
