@@ -15,6 +15,7 @@ from __future__ import print_function
 
 import re
 import gdb
+import gdb.printing  # gdb >= 16 no longer auto-imports this submodule on `import gdb`
 import struct
 
 def get_inferior():
