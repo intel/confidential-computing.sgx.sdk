@@ -96,10 +96,11 @@ $(LIBPB): $(CHECK_SOURCE)
     
 	$(MKDIR) protobuf_code/final_tlibPB/build && cd protobuf_code/final_tlibPB/build && cmake $(PB_CONFIG) -Dprotobuf_BUILD_TESTS=FALSE -DSGX=TRUE ../../ -B . && make libprotobuf
 # sgx_protoc is a shipped host tool (bin/), so it must carry CET like the other
-# host tools; pass the repo CET_FLAGS (empty on GCC < 8) into the protoc build.
+# host tools; pass the repo CET_FLAGS (compile) and CET_LDFLAGS (link, to force
+# the property past the linker's AND-merge). Both are empty on GCC < 8.
 ifeq ($(BUILD_PROTOC), 1)
 $(PROTOCPB): $(CHECK_SOURCE)
-	$(MKDIR) protobuf_code/final_protocPB/build && cd protobuf_code/final_protocPB/build && cmake -Dprotobuf_BUILD_TESTS=FALSE -DSGX=FALSE -DCMAKE_SKIP_RPATH=TRUE -DCMAKE_C_FLAGS="$(CET_FLAGS)" -DCMAKE_CXX_FLAGS="$(CET_FLAGS)" ../../ -B . && make protoc
+	$(MKDIR) protobuf_code/final_protocPB/build && cd protobuf_code/final_protocPB/build && cmake -Dprotobuf_BUILD_TESTS=FALSE -DSGX=FALSE -DCMAKE_SKIP_RPATH=TRUE -DCMAKE_C_FLAGS="$(CET_FLAGS)" -DCMAKE_CXX_FLAGS="$(CET_FLAGS)" -DCMAKE_EXE_LINKER_FLAGS="$(CET_LDFLAGS)" ../../ -B . && make protoc
 endif
 
 .PHONY: clean

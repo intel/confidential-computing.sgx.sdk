@@ -61,7 +61,7 @@ test:
 	+$(MAKE) -C test test
 
 libsgx_%_sim.so: $(OBJ) -lrdrand
-	$(CXX) $(CXXFLAGS) $^ -shared $(LDUFLAGS) -Wl,--version-script=$(@:_sim.so=.lds) -Wl,--gc-sections $(EXTERNAL_LIB) -o $@
+	$(CXX) $(CXXFLAGS) $^ -shared $(LDUFLAGS) $(CET_LDFLAGS) -Wl,--version-script=$(@:_sim.so=.lds) -Wl,--gc-sections $(EXTERNAL_LIB) -o $@
 
 # One-off suppress of deprecated API warnings (token-based launch control is deprecated but we want to leave behind hollow symbols for ABI compat)
 ../licensing_sim.o: ../licensing_sim.cpp
@@ -87,10 +87,10 @@ else
 endif
 
 libsgx_%_deploy.so: ../libsgx_%_deploy.c
-	$(CC) -I$(COMMON_DIR)/inc $(CET_FLAGS) -fPIC -shared -Wl,-soname=$(@:_deploy.so=.so.$(call get_major_version,$(call get_version_name,$@))) $< -o $@
+	$(CC) -I$(COMMON_DIR)/inc $(CET_FLAGS) $(CET_LDFLAGS) -fPIC -shared -Wl,-soname=$(@:_deploy.so=.so.$(call get_major_version,$(call get_version_name,$@))) $< -o $@
 
 libsgx_uae_service_deploy.so: $(wildcard ../*_deploy.c)
-	$(CC) -I$(COMMON_DIR)/inc $(CET_FLAGS) -fPIC -shared -Wl,-soname=$(@:_deploy.so=.so) $^ -o $@
+	$(CC) -I$(COMMON_DIR)/inc $(CET_FLAGS) $(CET_LDFLAGS) -fPIC -shared -Wl,-soname=$(@:_deploy.so=.so) $^ -o $@
 
 $(BUILD_DIR):
 	@$(MKDIR) $@
