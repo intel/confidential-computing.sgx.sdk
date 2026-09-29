@@ -29,7 +29,7 @@
 #
 #
 
-import gdb, subprocess
+import gdb, subprocess  # nosec B404 -- list-form argv (toolchain prefix + caller-provided path), no shell=True
 def ReadElf(EnclaveFile):
     prefix = gdb.execute("get_tc_prefix", False, True)
     readelf_cmd = 'readelf'
@@ -47,3 +47,4 @@ def ReadElf(EnclaveFile):
         text = None
 
     return text
+

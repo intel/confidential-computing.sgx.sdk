@@ -37,7 +37,7 @@ import os
 import re 
 import shutil
 import argparse
-import subprocess
+import subprocess  # nosec B404 -- only invoked with fixed argv lists, no shell=True
 
 LOCK = r'lock'
 REP = r'rep[a-z]*'
