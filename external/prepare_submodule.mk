@@ -108,7 +108,7 @@ check_stale:
 	fi
 
 # Apply in place, safe by default (never discards work unless PREPARATION_FORCE_PATCH=1):
-#   force=1                -> reset, apply, stamp
+#   force=1                -> reset (tracked + untracked), apply, stamp
 #   stamp matches          -> already patched; skip
 #   patch reverses cleanly -> already applied, stamp lost; rewrite stamp
 #   patch applies cleanly  -> apply, stamp
@@ -122,6 +122,7 @@ apply_patch: $(CHECK_SOURCE)
 	if [ "$(PREPARATION_FORCE_PATCH)" = "1" ]; then \
 		echo "PREPARATION_FORCE_PATCH=1: resetting $(PREP_SRC) and re-applying $(PREP_PATCH)."; \
 		git -C $(PREP_SRC) checkout -f -- . && \
+		git -C $(PREP_SRC) clean -fdq -- . && \
 		git -C $(PREP_SRC) apply ../$(PREP_PATCH) && \
 		echo "$$patch_id" > $$stamp; exit $$?; \
 	fi; \
