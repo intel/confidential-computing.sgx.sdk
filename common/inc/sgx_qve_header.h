@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2011-2021 Intel Corporation. All rights reserved.
+ * Copyright (C) 2011-2026 Intel Corporation. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -148,6 +148,20 @@ typedef struct _sgx_ql_qv_supplemental_t
     time_t tcb_date_current;                ///< platform_tcb_level_date_tag, evaluated for the current TCB level
     sgx_ql_qv_result_t tcb_status_current;  ///< TCB status, evaluated for the current TCB level
     char sa_list_current[MAX_SA_LIST_SIZE]; ///< sa_list, evaluated for the current TCB level
+
+    // Appended in supplemental data minor_version 6.
+    // TDQE SVN and TDX TD-Migration update that leaves a TD with additional fields
+    uint16_t sgx_tdqe_svn;                        ///< ISV SVN from quote's QE report
+
+    uint8_t tdx_vmid;                             ///< 0x00: Unpartitioned TD or L1 VMM, 0x01 - 03 : TD VMs 1 - 3
+    uint8_t tdx_td_id[32];                        ///< TD instance statistically unique ID (regenerated on TD relaunch but preserved on TD preserving update and migration)
+    uint8_t tdx_init_server_td_hash[48];          ///< Initial SERVTD_HASH (non-NRX) or Mig Policy Hash (NRX)
+    uint32_t tdx_init_server_td_attr[2];          ///< Initial SERVTD_ATTR (non-NRX) or 0 (NRX) INIT_SERVTD_HASH generator policy.00's is default security safe.
+    uint8_t tdx_init_cpu_svn[16];                 ///< TD’s initial CPUSVN from creation
+    uint8_t tdx_init_tee_tcb_svn[16];             ///< TD’s initial TEE_TCB_SVN from creation
+    uint8_t tdx_init_tee_fmspc[12];               ///< Model information corresponding to the model that INIT_TEE_TCB_SVN was captured on
+    uint8_t tdx_curr_server_td_hash[48];          ///< Current SERVTD_HASH (non-NRX) or Mig Policy Hash (NRX)
+    uint32_t tdx_curr_server_td_attr[2];          ///< Current SERVTD_ATTR (non-NRX) or 0 (NRX) CUR_SERV_TD_HASH generator policy.00's is default security safe.
 
 } sgx_ql_qv_supplemental_t;
 
