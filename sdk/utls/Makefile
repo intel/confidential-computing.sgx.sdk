@@ -38,7 +38,9 @@ HOST_CERT_SRC := $(CERT_UTIL_DIR)/cert_verifier.cpp
 
 OBJ := $(SRC:.cpp=.o)
 
-CERT_OBJ := $(HOST_CERT_SRC:.cpp=.o)
+# Shared with ../ttls, which builds it for the enclave; keep the host-flag
+# object here so neither build can overwrite the other's.
+CERT_OBJ := $(notdir $(HOST_CERT_SRC:.cpp=.o))
 
 LIBNAME  = libsgx_utls.a
 
