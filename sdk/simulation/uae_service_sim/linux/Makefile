@@ -22,7 +22,7 @@ INCLUDES := -I..                                                   \
             -I$(PREBUILT_OPENSSL_DIR)/inc
 
 
-CXXFLAGS += -Wall -fPIC $(INCLUDES) -Werror -g $(CET_FLAGS)
+CXXFLAGS += -Wall -fPIC $(INCLUDES) -Werror $(CET_FLAGS)
 CFLAGS := $(filter-out -fPIC -Werror, $(CFLAGS)) -Wall $(INCLUDES) $(CET_FLAGS)
 
 
