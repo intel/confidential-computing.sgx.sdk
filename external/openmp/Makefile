@@ -39,6 +39,9 @@ PREP_PATCH := 0001-Enable-OpenMP-in-SGX.patch
 PREP_PROBE := $(OMP_DIR)/final/CMakeLists.txt
 PREP_CLONE_URL := https://github.com/llvm-mirror/openmp.git
 PREP_CLONE_REF := svn-tags/RELEASE_801
+# Opt-in "<file>:<marker>": a marker the patch adds to a TRACKED file, so a stamp left behind
+# by a reverted checkout does not pass as "patched".
+PREP_PATCHED_PROBE := final/CMakeLists.txt:SGX_PROGRAM_SEARCH_PATH
 include ../prepare_submodule.mk
 
 # Pin the default goal so reordering targets can't silently change what a bare `make` builds.

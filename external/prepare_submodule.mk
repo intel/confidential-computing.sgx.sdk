@@ -22,6 +22,8 @@
 #   PREP_CLONE_URL      standalone clone fallback outside a git work tree; without it a
 #                       missing source hard-fails
 #   PREP_CLONE_REF      branch/tag for that clone (optional)
+#   PREP_PATCHED_PROBE  opt-in "<file>:<marker>" (split on the first ':'): a string the patch
+#                       ADDS to a TRACKED file it MODIFIES, relative to $(PREP_SRC)
 #   PREP_USE_LOCK       1 to flock the prep (default 1; set 0 to skip)
 #   PREP_LOCK_FILE      lock path when PREP_USE_LOCK=1
 
@@ -37,12 +39,47 @@ OFFLINE_BUILD ?= 0
 PREPARATION_FORCE_PATCH ?= 0
 
 # Stamp id apply_patch writes: "<patch> <sha256> <rev>" (rev = submodule HEAD, else unknown);
-# rebuilt here so the gate matches the writer exactly.
-STAMP_EXPECTED := $(PREP_PATCH) $(shell sha256sum $(PREP_PATCH) 2>/dev/null | cut -d' ' -f1) $(shell git -C $(PREP_SRC) rev-parse HEAD 2>/dev/null || echo unknown)
+# rebuilt here so the gate matches the writer exactly. Gated on $(PREP_SRC)/.git existing: `git -C
+# <dir>` with no .git of its own walks UP to the nearest enclosing repo and happily returns ITS
+# HEAD -- a real-looking but wrong rev, not "unknown" -- if $(PREP_SRC) sits inside one (e.g. a
+# vendored/flattened source drop still nested in a git work tree).
+STAMP_PATCH_ID := $(PREP_PATCH) $(shell sha256sum $(PREP_PATCH) 2>/dev/null | cut -d' ' -f1)
+STAMP_REV := $(shell [ -e $(PREP_SRC)/.git ] && git -C $(PREP_SRC) rev-parse --verify -q HEAD 2>/dev/null || echo unknown)
 
-# 1 iff the stamp exists and matches the current patch sha + rev; empty if missing/stale.
-STAMP_CURRENT := $(shell test -f $(PREP_STAMP) && \
-	[ "$$(cat $(PREP_STAMP) 2>/dev/null)" = "$(STAMP_EXPECTED)" ] && echo 1)
+# Opt-in spot check that the patch is still PRESENT, not merely once applied: the stamp is an
+# untracked file, so `git checkout -f` / `submodule update -f` revert the tracked sources and
+# leave it behind, still claiming a patched tree. One grep, no hashing; a marker the patch adds
+# to a file it CREATES would not do -- those are untracked and survive the same revert. Unset =>
+# no check. Not verification: a partial revert that spares the marker still passes.
+# Split on the first ':'; the file path must contain no ':' or whitespace, the marker may.
+PREP_PROBE_FILE = $(firstword $(subst :, ,$(PREP_PATCHED_PROBE)))
+PREP_PROBE_MARK = $(patsubst $(PREP_PROBE_FILE):%,%,$(PREP_PATCHED_PROBE))
+# Validate the SPLIT RESULT, not a word count: markers may contain spaces, so counting words
+# accepts ":marker with spaces" and even "no colon at all", silently taking the file name from
+# the marker text. An empty marker, or one that came back as the whole value (nothing split off),
+# means it did not parse as <file>:<marker>.
+ifneq ($(PREP_PATCHED_PROBE),)
+  ifeq ($(PREP_PROBE_MARK),)
+    $(error $(PREP_SRC): PREP_PATCHED_PROBE needs a non-empty marker after the first ':', got "$(PREP_PATCHED_PROBE)")
+  endif
+  ifeq ($(PREP_PROBE_MARK),$(PREP_PATCHED_PROBE))
+    $(error $(PREP_SRC): PREP_PATCHED_PROBE must be "<file>:<marker>" with a non-empty file, got "$(PREP_PATCHED_PROBE)")
+  endif
+endif
+# `--` so a marker starting with '-' stays an operand: grep would otherwise read it as options
+# (e.g. "-DX" is consumed as --devices and reports absent even when present; "-x" is valid and
+# leaves no file operand, so grep blocks on stdin).
+PREP_MARKER_OK = [ -z "$(PREP_PATCHED_PROBE)" ] || grep -qF -- "$(PREP_PROBE_MARK)" "$(PREP_SRC)/$(PREP_PROBE_FILE)" 2>/dev/null
+
+# A match needs the patch identity plus agreeing revs -- unless either side has no rev to
+# compare. The submodule's git metadata (gitdir, core.worktree, ownership) does not survive
+# every environment the source is built in, e.g. a container that bind-mounts the work tree
+# elsewhere; a rev we merely cannot READ must not be mistaken for a rev that CHANGED, which
+# would send an already-patched tree down the re-patch path. check_stale warns when it does.
+# Split via `set --`, not `$${s% *}`/`$${s##* }`: GNU Make <4.3 mis-parses a "$${...}" shell
+# brace-expansion nested inside a top-level $(shell ...) :=, miscounting it as an unterminated
+# function call (reproduced under 4.2.1; fine in a recipe, only breaks at this parse-time use).
+STAMP_CURRENT := $(shell set -f; set -- $$(cat $(PREP_STAMP) 2>/dev/null); rev=$$3; [ "$$1 $$2" = "$(STAMP_PATCH_ID)" ] && { [ "$$rev" = "$(STAMP_REV)" ] || [ "$$rev" = unknown ] || [ "$(STAMP_REV)" = unknown ]; } && { $(PREP_MARKER_OK); } && echo 1)
 
 # Gates: fetch if source absent; patch if unstamped, stale, or forced. Both empty on rebuild.
 CHECK_SOURCE :=
@@ -80,6 +117,16 @@ PREP_OFFLINE_GUARD = \
 		exit 1; \
 	fi
 
+# The stamp is bookkeeping, not correctness: an unwritable one costs only the no-op fast path
+# (an unstamped tree is re-verified against the patch by git itself), so warn, never fail. Bare
+# `> $$stamp` would otherwise leave just the shell's "cannot create" on stderr, after a line
+# claiming the stamp was written, on every build.
+PREP_WRITE_STAMP = \
+	echo "$$patch_id" > $$stamp || { \
+		echo "WARNING: could not write $$stamp, so $(PREP_SRC) is re-checked against"; \
+		echo "         $(PREP_PATCH) on every build instead of being skipped. Build is unaffected."; \
+	}
+
 .PHONY: prepare_code check_stale apply_patch
 
 # Fetch when absent: submodule update -f in a git work tree, else clone PREP_CLONE_URL if set,
@@ -99,45 +146,94 @@ prepare_code:
 		exit 1; \
 	fi
 
-# Warn (non-fatal) when the checkout is off the pinned gitlink ('+' in submodule status).
+# Warn (non-fatal) when the checkout is off the pinned gitlink ('+' in submodule status), or
+# when the stamp's revision comparison is degraded. EITHER side can be missing: the rev
+# readable NOW, or the one RECORDED when the stamp was written. The recorded one is the easy
+# one to overlook -- a stamp written with no rev keeps passing once git becomes readable
+# again, so it is never rewritten with a real one and the degraded compare latches silently.
 check_stale:
 	@if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then \
 		case "$$(git submodule status -- $(PREP_SRC) 2>/dev/null)" in \
 			'+'*) echo "WARNING: $(PREP_SRC) is not at the pinned commit (superproject gitlink); run 'git submodule update --init -- $(PREP_SUBMODULE_PATH)' to sync, or commit the new pin." ;; \
 		esac; \
+	fi; \
+	if [ -f $(PREP_STAMP) ]; then \
+		stamped_rev="$$(cat $(PREP_STAMP) 2>/dev/null)"; stamped_rev="$${stamped_rev##* }"; \
+		why=; \
+		if [ "$(STAMP_REV)" = unknown ]; then why="no usable git metadata for $(PREP_SRC) here"; fi; \
+		if [ "$$stamped_rev" = unknown ]; then why="$${why:+$$why, and }the stamp itself recorded no revision"; fi; \
+		if [ -n "$$why" ]; then \
+			echo "WARNING: $(PREP_STAMP) cannot be validated against a source revision, so a"; \
+			echo "         bumped submodule pin may not be re-patched ($$why)."; \
+			[ -n "$(PREP_PATCHED_PROBE)" ] || echo "         No PREP_PATCHED_PROBE is set either, so nothing confirms the patch is still present."; \
+		fi; \
 	fi
 
 # Apply in place, safe by default (never discards work unless PREPARATION_FORCE_PATCH=1):
-#   force=1                -> reset (tracked + untracked), apply, stamp
+#   force=1                -> reset (tracked + untracked), apply, stamp; refuses up front
+#                             unless $(PREP_SRC) is a work-tree root of its own
 #   stamp matches          -> already patched; skip
 #   patch reverses cleanly -> already applied, stamp lost; rewrite stamp
 #   patch applies cleanly  -> apply, stamp
-#   otherwise              -> refuse (local changes / stale patch)
+#   otherwise              -> refuse (local changes, stale patch, or git answering about an
+#                             enclosing repo, where it skips every path and still exits 0)
 apply_patch: $(CHECK_SOURCE)
 	@$(PREP_LOCK_PREAMBLE); \
 	patch_hash="$$(sha256sum $(PREP_PATCH) | cut -d' ' -f1)"; \
-	src_rev="$$(git -C $(PREP_SRC) rev-parse HEAD 2>/dev/null || echo unknown)"; \
+	src_rev="$$([ -e $(PREP_SRC)/.git ] && git -C $(PREP_SRC) rev-parse --verify -q HEAD 2>/dev/null || echo unknown)"; \
 	patch_id="$(PREP_PATCH) $$patch_hash $$src_rev"; \
 	stamp="$(PREP_STAMP)"; \
 	if [ "$(PREPARATION_FORCE_PATCH)" = "1" ]; then \
 		echo "PREPARATION_FORCE_PATCH=1: resetting $(PREP_SRC) and re-applying $(PREP_PATCH)."; \
-		git -C $(PREP_SRC) checkout -f -- . && \
-		git -C $(PREP_SRC) clean -fdq -- . && \
-		git -C $(PREP_SRC) apply ../$(PREP_PATCH) && \
-		echo "$$patch_id" > $$stamp; exit $$?; \
+		src_top="$$([ -e $(PREP_SRC)/.git ] && git -C $(PREP_SRC) rev-parse --show-toplevel 2>/dev/null)"; \
+		if [ -z "$$src_top" ] || [ "$$src_top" != "$$(cd $(PREP_SRC) 2>/dev/null && pwd -P)" ]; then \
+			echo "ERROR: $(PREP_SRC) is not a git work tree of its own here, so 'checkout -f' and"; \
+			echo "       'clean -fdq' would reset and DELETE files through an ENCLOSING repository"; \
+			echo "       instead. Refusing before touching anything. Restore $(PREP_SRC)'s git"; \
+			echo "       metadata (e.g. 'git submodule update --init -- $(PREP_SUBMODULE_PATH)')"; \
+			echo "       and re-run."; \
+			exit 1; \
+		fi; \
+		git -C $(PREP_SRC) checkout -f -- . && git -C $(PREP_SRC) clean -fdq -- . || exit 1; \
+		out="$$(LC_ALL=C git -C $(PREP_SRC) apply -v ../$(PREP_PATCH) 2>&1)"; rc=$$?; \
+		echo "$$out"; \
+		case "$$out" in *"Skipped patch"*) rc=1 ;; esac; \
+		if [ $$rc -ne 0 ]; then \
+			echo "ERROR: PREPARATION_FORCE_PATCH=1 reset $(PREP_SRC), but $(PREP_PATCH) did not apply"; \
+			echo "       cleanly afterward (possibly git resolving $(PREP_SRC) to an enclosing"; \
+			echo "       repository). Not stamping -- the tree is reset but unpatched."; \
+			exit 1; \
+		fi; \
+		$(PREP_WRITE_STAMP); exit 0; \
 	fi; \
-	if [ -f $$stamp ] && [ "$$(cat $$stamp 2>/dev/null)" = "$$patch_id" ]; then \
-		echo "$(PREP_SRC) already patched ($$patch_id); skipping."; exit 0; \
+	stamped="$$(cat $$stamp 2>/dev/null)"; \
+	if [ "$${stamped% *}" = "$(PREP_PATCH) $$patch_hash" ] && \
+	   { [ "$${stamped##* }" = "$$src_rev" ] || [ "$${stamped##* }" = unknown ] || [ "$$src_rev" = unknown ]; } && \
+	   { $(PREP_MARKER_OK); }; then \
+		echo "$(PREP_SRC) already patched ($$stamped); skipping."; \
+		[ -n "$(PREP_PATCHED_PROBE)" ] || \
+			echo "WARNING: no PREP_PATCHED_PROBE set for $(PREP_SRC), so nothing checked that $(PREP_PATCH) is still PRESENT -- a reverted tree keeps its stamp and would build unpatched."; \
+		exit 0; \
 	fi; \
-	if git -C $(PREP_SRC) apply -R --check ../$(PREP_PATCH) >/dev/null 2>&1; then \
+	out="$$(LC_ALL=C git -C $(PREP_SRC) apply -v -R --check ../$(PREP_PATCH) 2>&1)"; rc=$$?; \
+	case "$$out" in *"Skipped patch"*) rc=1 ;; esac; \
+	if [ $$rc -eq 0 ]; then \
+		$(PREP_MARKER_OK) || \
+			echo "WARNING: $(PREP_SRC) does carry $(PREP_PATCH), but PREP_PATCHED_PROBE ($(PREP_PATCHED_PROBE)) no longer matches -- the marker is stale; update it in this submodule's Makefile, or the check is dead weight."; \
 		echo "$(PREP_SRC) already carries $(PREP_PATCH); refreshing stamp ($$patch_id)."; \
-		echo "$$patch_id" > $$stamp; exit 0; \
+		$(PREP_WRITE_STAMP); exit 0; \
 	fi; \
-	if git -C $(PREP_SRC) apply --check ../$(PREP_PATCH) >/dev/null 2>&1; then \
-		git -C $(PREP_SRC) apply ../$(PREP_PATCH) && echo "$$patch_id" > $$stamp; exit $$?; \
+	out="$$(LC_ALL=C git -C $(PREP_SRC) apply -v --check ../$(PREP_PATCH) 2>&1)"; rc=$$?; \
+	case "$$out" in *"Skipped patch"*) rc=1 ;; esac; \
+	if [ $$rc -eq 0 ]; then \
+		git -C $(PREP_SRC) apply ../$(PREP_PATCH) || exit 1; \
+		$(PREP_WRITE_STAMP); exit 0; \
 	fi; \
-	echo "ERROR: $(PREP_SRC) will not take $(PREP_PATCH) cleanly (local changes, or a"; \
-	echo "       stale/edited patch). Refusing to discard anything. Commit or stash your"; \
-	echo "       changes in $(PREP_SUBMODULE_PATH), or re-run with PREPARATION_FORCE_PATCH=1"; \
-	echo "       to reset $(PREP_SRC) and re-apply the patch."; \
+	echo "ERROR: $(PREP_SRC) will not take $(PREP_PATCH) cleanly (local changes, a stale/"; \
+	echo "       edited patch, or git resolving $(PREP_SRC) to an enclosing repository, where"; \
+	echo "       it silently skips every path). Refusing to discard anything. Commit or stash"; \
+	echo "       your changes in $(PREP_SUBMODULE_PATH), or re-run with"; \
+	echo "       PREPARATION_FORCE_PATCH=1 to reset $(PREP_SRC) and re-apply the patch."; \
+	$(PREP_MARKER_OK) || \
+		echo "       (NOTE: PREP_PATCHED_PROBE ($(PREP_PATCHED_PROBE)) does not match either. If the patch IS applied here, the marker is stale.)"; \
 	exit 1

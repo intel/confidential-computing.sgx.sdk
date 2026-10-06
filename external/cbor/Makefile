@@ -60,6 +60,9 @@ PREP_PATCH := $(SGX_CBOR_PATCH)
 PREP_PROBE := $(CBOR_SRC_PROBE)
 PREP_CLONE_URL := https://github.com/PJK/libcbor.git
 PREP_CLONE_REF := v0.10.2
+# Opt-in "<file>:<marker>": a marker the patch adds to a TRACKED file, so a stamp left behind
+# by a reverted checkout does not pass as "patched".
+PREP_PATCHED_PROBE := src/CMakeLists.txt:SGX_TRUSTED_CBOR
 include ../prepare_submodule.mk
 
 # Pin the default goal so reordering targets can't silently change what a bare `make` builds.
