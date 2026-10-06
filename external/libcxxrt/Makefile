@@ -32,7 +32,10 @@
 include ../../buildenv.mk
 
 SRCDIR   := libcxxrt_code/src
-CPPRT    := libcxxrt.a
+# Variant-local object/archive tree; avoids reusing LOAD/CF objects in default.
+LIBCXXRT_BUILD := build_$(BUILD_VARIANT)
+OBJDIR   := $(LIBCXXRT_BUILD)/obj
+CPPRT    := $(LIBCXXRT_BUILD)/libcxxrt.a
 
 CFLAGS   += $(ENCLAVE_CFLAGS)
 CXXFLAGS += $(ENCLAVE_CXXFLAGS)
@@ -60,15 +63,21 @@ CXXFLAGS += -DLIBCXXRT_NO_DEFAULT_TERMINATE_DIAGNOSTICS -DINTEL_SGX_MOD
 CC_SRCS  := $(filter-out $(SRCDIR)/memory.cc $(SRCDIR)/noexception.cc, $(wildcard $(SRCDIR)/*.cc))
 C_SRCS   := $(filter-out $(SRCDIR)/libelftc_dem_gnu3.c, $(wildcard $(SRCDIR)/*.c))
 
-CC_OBJS  := $(CC_SRCS:.cc=.o)
-C_OBJS   := $(C_SRCS:.c=.o)
+CC_OBJS  := $(addprefix $(OBJDIR)/, $(notdir $(CC_SRCS:.cc=.o)))
+C_OBJS   := $(addprefix $(OBJDIR)/, $(notdir $(C_SRCS:.c=.o)))
 
 OBJS := $(sort $(C_OBJS) $(CC_OBJS))
 
-$(C_OBJS): %.o: %.c
+vpath %.c $(SRCDIR)
+vpath %.cc $(SRCDIR)
+
+$(OBJDIR):
+	@$(MKDIR) $@
+
+$(C_OBJS): $(OBJDIR)/%.o: %.c | $(OBJDIR)
 	$(CC) -c  $(CFLAGS)   $(CPPFLAGS) $< -o $@
 
-$(CC_OBJS): %.o: %.cc
+$(CC_OBJS): $(OBJDIR)/%.o: %.cc | $(OBJDIR)
 	$(CXX) -c $(CXXFLAGS) $(CPPFLAGS) $< -o $@
 
 .PHONY: all
@@ -77,7 +86,14 @@ all: $(CPPRT)
 $(CPPRT): $(OBJS)
 	$(AR) rs $@ $(OBJS)
 
+.PHONY: clean_legacy
+# One-off: the pre-per-variant build compiled in-source and archived here. Paths
+# are literal, never variables, so an overridden build dir cannot widen the delete.
+clean_legacy:
+	@$(RM) libcxxrt_code/src/*.o libcxxrt.a
+
 .PHONY: clean
-clean:
-	@$(RM) $(OBJS) $(CPPRT)
+# Drops every flavor's tree, not just the one this pass built.
+clean: clean_legacy
+	@$(RM) -r $(addprefix build_,$(SGX_BUILD_VARIANTS))
 

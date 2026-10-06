@@ -6,6 +6,8 @@
 
 include ../../buildenv.mk
 
+OBJDIR := $(BUILD_DIR)/obj/tlibcxx
+
 CFLAGS   += $(ENCLAVE_CFLAGS) -Werror=format-security
 CXXFLAGS += $(ENCLAVE_CXXFLAGS) -Werror=format-security
 
@@ -24,21 +26,28 @@ CPPFLAGS += -I$(ROOT_DIR)/android/ndk-toolchain/sysroot/usr/include
 endif   #ANDROID
 
 CPP_SRCS := $(wildcard src/*.cpp)
-CPP_OBJS := $(sort $(CPP_SRCS:.cpp=.o))
+CPP_OBJS := $(sort $(addprefix $(OBJDIR)/, $(notdir $(CPP_SRCS:.cpp=.o))))
 
 OBJS     := $(CPP_OBJS)
 
-LIBCXX_NAME = libcxx.a
+LIBCXX_NAME = $(BUILD_DIR)/libcxx.a
 
 .PHONY:all
 all: $(LIBCXX_NAME)
 
-$(LIBCXX_NAME): $(OBJS)
+$(OBJDIR):
+	@$(MKDIR) $@
+
+$(BUILD_DIR):
+	@$(MKDIR) $@
+
+$(LIBCXX_NAME): $(OBJS) | $(BUILD_DIR)
 	$(AR) rcs $(LIBCXX_NAME) $^
 
-$(OBJS): %.o: %.cpp
+$(OBJDIR)/%.o: src/%.cpp | $(OBJDIR)
 	$(CXX) $(CXXFLAGS) $(CPPFLAGS) -c $< -o $@
 
 .PHONY: clean
 clean:
-	@$(RM) $(LIBCXX_NAME) $(OBJS)
+	@$(RM) $(LIBCXX_NAME)
+	@$(RM) -r $(OBJDIR)

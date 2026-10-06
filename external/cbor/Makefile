@@ -21,8 +21,11 @@ SGX_CBOR_PATCH = sgx_cbor.patch
 SGX_CBOR_STAMP = $(CBOR_SRC)/.sgx_patched
 
 # Root for all generated output; override to relocate (ttls/utls consumers default
-# their own CBOR_OUT to this same ./build).
-CBOR_OUT ?= ./build
+# their own CBOR_OUT to this same tree). $(CBOR_ROOT) holds one subtree per LVI flavor
+# (BUILD_VARIANT = linux / linuxLOAD / linuxCF) so each CVE-2020-0551 mitigation pass
+# keeps its own libs and the LOAD/CF/default builds coexist without a clean in between.
+CBOR_ROOT = ./build
+CBOR_OUT = $(CBOR_ROOT)/$(BUILD_VARIANT)
 
 # Install trees, one per trust domain (populated by `make install`), under $(CBOR_OUT).
 CBOR_DIR = $(CBOR_OUT)/untrusted
@@ -100,9 +103,18 @@ cbor_trusted: $(NEED_PATCH)
 	@$(MAKE) -C $(SGX_CBOR_BUILD)
 	@$(MAKE) -C $(SGX_CBOR_BUILD) install
 
+.PHONY: clean_legacy
+# One-off: before the per-variant split these trees sat directly under build/.
+# Paths are literal, never variables, so an overridden build dir cannot widen the delete.
+clean_legacy:
+	@rm -fr build/untrusted build/trusted build/cmake-untrusted build/cmake-trusted
+
+# Drops every flavor's tree, not just the one this pass configured. Names the
+# variants instead of removing $(CBOR_ROOT); the root goes only once it is empty.
 .PHONY: clean
-clean:
-	rm -fr $(CBOR_OUT)
+clean: clean_legacy
+	rm -fr $(addprefix $(CBOR_ROOT)/,$(SGX_BUILD_VARIANTS))
+	@rmdir --ignore-fail-on-non-empty $(CBOR_ROOT) 2>/dev/null || true
 
 # distclean = clean + revert source to pristine (discard patch + stamp, back to the pinned
 # commit). Destructive like PREPARATION_FORCE_PATCH: resets the tree, losing local edits.

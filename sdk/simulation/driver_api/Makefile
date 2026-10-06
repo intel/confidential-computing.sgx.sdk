@@ -20,9 +20,17 @@ CPPFLAGS += -I$(COMMON_DIR)/inc/               \
 
 CXXFLAGS += -fPIC -Werror $(CET_FLAGS)
 
+OBJDIR := $(BUILD_DIR)/obj/sim_driver_api
+
 .PHONY: all
-all: driver_api.o
+all: $(OBJDIR)/driver_api.o
+
+$(OBJDIR)/%.o: %.cpp | $(OBJDIR)
+	$(CXX) -c $(CXXFLAGS) $(CPPFLAGS) $< -o $@
+
+$(OBJDIR):
+	@$(MKDIR) $@
 
 .PHONY: clean
 clean:
-	@$(RM) *.o
+	@$(RM) *.o $(OBJDIR)/driver_api.o

@@ -39,7 +39,8 @@ INCLUDE += -I. \
 CXXFLAGS += -fPIC -fno-rtti -Werror $(INCLUDE) $(CET_FLAGS)
 
 SRC := $(wildcard *.cpp)
-OBJ := $(sort $(SRC:.cpp=.o))
+OBJDIR := $(BUILD_DIR)/obj/sgx_uprotected_fs
+OBJ := $(sort $(addprefix $(OBJDIR)/, $(SRC:.cpp=.o)))
 
 EDGER8R_DIR = $(LINUX_SDK_DIR)/edger8r/linux
 EDGER8R = $(EDGER8R_DIR)/_build/Edger8r.native
@@ -47,10 +48,9 @@ EDGER8R = $(EDGER8R_DIR)/_build/Edger8r.native
 LIBNAME := libsgx_uprotected_fs.a
 
 .PHONY: all
-all: $(LIBNAME) | $(BUILD_DIR)
-	$(CP) $< $|
+all: $(BUILD_DIR)/$(LIBNAME)
 
-$(LIBNAME): $(OBJ)
+$(BUILD_DIR)/$(LIBNAME): $(OBJ) | $(BUILD_DIR)
 	$(AR) rcsD $@ $(OBJ)
 	
 sgx_tprotected_fs_u.h: $(EDGER8R)
@@ -59,10 +59,10 @@ sgx_tprotected_fs_u.h: $(EDGER8R)
 $(EDGER8R):
 	$(MAKE) -C $(EDGER8R_DIR)
 
-$(OBJ): %.o :%.cpp sgx_tprotected_fs_u.h
+$(OBJDIR)/%.o: %.cpp sgx_tprotected_fs_u.h | $(OBJDIR)
 	$(CXX) $(CXXFLAGS) $(INCLUDE)  -c $< -o $@
 
-$(BUILD_DIR):
+$(BUILD_DIR) $(OBJDIR):
 	@$(MKDIR) $@
 
 .PHONY: clean

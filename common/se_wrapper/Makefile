@@ -37,15 +37,20 @@ CFLAGS += $(ADDED_INC)
 CPPFLAGS := -I$(COMMON_DIR)/inc \
             -I$(COMMON_DIR)/inc/internal
 
-OBJS := se_memory.o \
+OBJDIR := $(BUILD_DIR)/obj/se_wrapper
+
+OBJS := $(addprefix $(OBJDIR)/, \
+        se_memory.o \
         se_thread.o \
         se_trace.o  \
         se_event.o  \
         se_rwlock.o \
         se_time.o \
-        se_map.o
+        se_map.o)
 
-LIBWRAPPER := libwrapper.a
+# Staged per variant, like the objects: a single source-tree archive would look
+# up to date to the next pass and silently hand it the previous variant's code.
+LIBWRAPPER := $(BUILD_DIR)/libwrapper.a
 
 .PHONY: clean all
 all: $(LIBWRAPPER)
@@ -57,16 +62,19 @@ unittests:
 test:
 	+$(MAKE) -C test test
 
-$(LIBWRAPPER): $(OBJS)
+$(LIBWRAPPER): $(OBJS) | $(BUILD_DIR)
 	$(AR) rcs $@ $^
 
-$(OBJS): %.o: $(COMMON_DIR)/src/%.c
+$(OBJDIR)/%.o: $(COMMON_DIR)/src/%.c | $(OBJDIR)
 	$(CC) -c $(CFLAGS) $(CPPFLAGS) $< -o $@
+
+$(BUILD_DIR) $(OBJDIR):
+	@$(MKDIR) $@
 
 .PHONY: clean
 clean:
 	+$(MAKE) -C test clean
-	@$(RM) $(LIBWRAPPER) $(OBJS)
+	@$(RM) $(LIBWRAPPER) *.o $(OBJS) libwrapper.a
 
 # Last, not first: its `coverage` target would otherwise become the default
 # goal ahead of `all`.

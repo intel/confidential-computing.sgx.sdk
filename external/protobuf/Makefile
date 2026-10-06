@@ -32,8 +32,18 @@
 include ../../buildenv.mk
 
 PB_DIR = protobuf_code
-LIBPB = $(PB_DIR)/final_tlibPB/build/libprotobuf.a
-PROTOCPB = $(PB_DIR)/final_protocPB/build/protoc
+# Build tree lives beside the submodules, like openmp/cbor/libcxxrt/sgx-emm, not
+# inside them -- a nested git repo ignores the top-level .gitignore.
+PB_ROOT = ./build
+# One subtree per LVI flavor (BUILD_VARIANT = linux / linuxLOAD / linuxCF) so the
+# LOAD/CF/default passes don't reuse each other's objects without a clean in between.
+PB_OUT = $(PB_ROOT)/$(BUILD_VARIANT)
+PB_BUILD = $(PB_OUT)/tlibPB
+# TODO(follow-up): sgx_protoc's flags don't vary by MITIGATION-CVE-2020-0551, so
+# building it once instead of per flavor would drop two redundant passes.
+PB_PROTOC_BUILD = $(PB_OUT)/protocPB
+LIBPB = $(PB_BUILD)/libprotobuf.a
+PROTOCPB = $(PB_PROTOC_BUILD)/protoc
 INCLUDEPB = $(PB_DIR)/src/google/protobuf
 ABSEIL_DIR = abseil-cpp
 DEST_LIBRARY_NAME = libsgx_protobuf.a
@@ -41,7 +51,7 @@ DEST_LIBRARY_NAME = libsgx_protobuf.a
 PB_CONFIG = -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_WORKS=TRUE -DCMAKE_CXX_COMPILER_WORKS=TRUE
 ifdef DEBUG
 	PB_CONFIG = -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER_WORKS=TRUE -DCMAKE_CXX_COMPILER_WORKS=TRUE
-	LIBPB = $(PB_DIR)/final_tlibPB/build/libprotobufd.a
+	LIBPB = $(PB_BUILD)/libprotobufd.a
 endif
 # Keep the SGX protobuf build on C++17 explicitly: without a standard pin,
 # this toolchain can default to C++20 and enable destroying-delete paths that
@@ -59,13 +69,13 @@ endif
 .PHONY: all
 ifeq ($(BUILD_PROTOC), 1)
 all: $(LIBPB) $(PROTOCPB) $(BUILD_DIR)
-	make -f Makefile.archivelibrary
-	$(CP) $(PB_DIR)/final_tlibPB/build/$(DEST_LIBRARY_NAME) $(BUILD_DIR)
+	$(MAKE) -f Makefile.archivelibrary PB_BUILD=$(PB_BUILD)
+	$(CP) $(PB_BUILD)/$(DEST_LIBRARY_NAME) $(BUILD_DIR)
 	$(CP) $(PROTOCPB) $(BUILD_DIR)/sgx_protoc
 else
 all: $(LIBPB) $(BUILD_DIR)
-	make -f Makefile.archivelibrary
-	$(CP) $(PB_DIR)/final_tlibPB/build/$(DEST_LIBRARY_NAME) $(BUILD_DIR)
+	$(MAKE) -f Makefile.archivelibrary PB_BUILD=$(PB_BUILD)
+	$(CP) $(PB_BUILD)/$(DEST_LIBRARY_NAME) $(BUILD_DIR)
 
 endif
 
@@ -94,18 +104,27 @@ $(LIBPB): $(CHECK_SOURCE)
 		git apply ../sgx_abseil.patch >/dev/null 2>&1 || git apply ../sgx_abseil.patch --check -R; \
 	fi
     
-	$(MKDIR) protobuf_code/final_tlibPB/build && cd protobuf_code/final_tlibPB/build && cmake $(PB_CONFIG) -Dprotobuf_BUILD_TESTS=FALSE -DSGX=TRUE ../../ -B . && make libprotobuf
+	$(MKDIR) $(PB_OUT)
+	cmake -S $(abspath $(PB_DIR)) -B $(PB_BUILD) $(PB_CONFIG) -Dprotobuf_BUILD_TESTS=FALSE -DSGX=TRUE && $(MAKE) -C $(PB_BUILD) libprotobuf
 # sgx_protoc is a shipped host tool (bin/), so it must carry CET like the other
 # host tools; pass the repo CET_FLAGS (compile) and CET_LDFLAGS (link, to force
 # the property past the linker's AND-merge). Both are empty on GCC < 8.
 ifeq ($(BUILD_PROTOC), 1)
 $(PROTOCPB): $(CHECK_SOURCE)
-	$(MKDIR) protobuf_code/final_protocPB/build && cd protobuf_code/final_protocPB/build && cmake -Dprotobuf_BUILD_TESTS=FALSE -DSGX=FALSE -DCMAKE_SKIP_RPATH=TRUE -DCMAKE_C_FLAGS="$(CET_FLAGS)" -DCMAKE_CXX_FLAGS="$(CET_FLAGS)" -DCMAKE_EXE_LINKER_FLAGS="$(CET_LDFLAGS)" ../../ -B . && make protoc
+	$(MKDIR) $(PB_OUT)
+	cmake -S $(abspath $(PB_DIR)) -B $(PB_PROTOC_BUILD) -Dprotobuf_BUILD_TESTS=FALSE -DSGX=FALSE -DCMAKE_SKIP_RPATH=TRUE -DCMAKE_C_FLAGS="$(CET_FLAGS)" -DCMAKE_CXX_FLAGS="$(CET_FLAGS)" -DCMAKE_EXE_LINKER_FLAGS="$(CET_LDFLAGS)" && $(MAKE) -C $(PB_PROTOC_BUILD) protoc
 endif
 
+.PHONY: clean_legacy
+# One-off: before the per-variant split protobuf built into these in-source trees.
+# Paths are literal, never variables, so an overridden build dir cannot widen the delete.
+clean_legacy:
+	@$(RM) -rf protobuf_code/final_tlibPB/build protobuf_code/final_protocPB/build
+
 .PHONY: clean
-clean:
-	$(RM) -rf protobuf_code/final_tlibPB/build  protobuf_code/final_protocPB/build  $(BUILD_DIR)/libsgx_protobuf.a $(BUILD_DIR)/sgx_protoc
+# Drops every flavor's tree at once -- it's all under $(PB_ROOT).
+clean: clean_legacy
+	$(RM) -rf $(PB_ROOT) $(BUILD_DIR)/libsgx_protobuf.a $(BUILD_DIR)/sgx_protoc
 	
 
 .PHONY: rebuild

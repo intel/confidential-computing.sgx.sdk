@@ -32,6 +32,9 @@
 TOP_DIR  := ../..
 include $(TOP_DIR)/buildenv.mk
 
+# Per-variant object directory (BUILD_DIR is set per-variant in buildenv.mk)
+OBJDIR := $(BUILD_DIR)/obj/ec_dh_lib
+
 CXXFLAGS += -Werror
 
 INCLUDE += -I$(COMMON_DIR)/inc/tlibc                          \
@@ -46,22 +49,29 @@ CXXFLAGS += -fno-exceptions -fno-rtti $(ENCLAVE_CXXFLAGS)
 SRC := ec_dh.cpp \
        ecp.cpp
 
-OBJ := $(SRC:.cpp=.o)
+OBJ := $(addprefix $(OBJDIR)/, $(SRC:.cpp=.o))
 
-LIBNAME := libsgx_dh.a
+LIBNAME := $(BUILD_DIR)/libsgx_dh.a
 
 .PHONY: all
 
-all: $(OBJ)
-	$(AR) rcs $(LIBNAME) $^
+all: $(LIBNAME)
 
-$(OBJ): %.o :%.cpp
+$(LIBNAME): $(OBJ) | $(BUILD_DIR)
+	$(AR) rcs $@ $^
+
+$(OBJDIR)/%.o: %.cpp | $(OBJDIR)
 	$(CXX) $(CXXFLAGS) $(INCLUDE)  -c $< -o $@
+
+$(OBJDIR):
+	@$(MKDIR) $@
+
+$(BUILD_DIR):
+	@$(MKDIR) $@
 
 .PHONY: clean
 clean:
-	@$(RM) *.o
-	@$(RM) $(LIBNAME)
+	@$(RM) -r $(OBJDIR) $(LIBNAME)
 
 .PHONY: rebuild
 rebuild:

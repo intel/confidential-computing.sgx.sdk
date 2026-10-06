@@ -21,29 +21,29 @@ INC += -I$(COMMON_DIR)/inc                \
 
 LIB += -L$(BUILD_DIR)
 
+OBJDIR := $(BUILD_DIR)/obj/libcapable
+
 LIBCAPABLE := libsgx_capable.so
 LIBCAPABLE_STATIC := libsgx_capable.a
 
-OBJ := sgx_capable.o sgx_capable_version.o
+OBJ := $(addprefix $(OBJDIR)/, sgx_capable.o sgx_capable_version.o)
 
 .PHONY: all
-all: $(LIBCAPABLE) $(LIBCAPABLE_STATIC) | $(BUILD_DIR)
-	@$(CP) $(LIBCAPABLE)          $|
-	@$(CP) $(LIBCAPABLE_STATIC)   $|
+all: $(BUILD_DIR)/$(LIBCAPABLE) $(BUILD_DIR)/$(LIBCAPABLE_STATIC)
 
-$(LIBCAPABLE): $(OBJ) 
-	$(CXX) $(CXXFLAGS) -shared -Wl,-soname=$@ $(LIB) -o $@  $(OBJ) $(LDFLAGS)
+$(BUILD_DIR)/$(LIBCAPABLE): $(OBJ) | $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) -shared -Wl,-soname=$(LIBCAPABLE) $(LIB) -o $@  $(OBJ) $(LDFLAGS)
 
-$(LIBCAPABLE_STATIC): $(OBJ) 
+$(BUILD_DIR)/$(LIBCAPABLE_STATIC): $(OBJ) | $(BUILD_DIR)
 	$(AR) r $@ $?
 
-%.o: %.cpp
+$(OBJDIR)/%.o: %.cpp | $(OBJDIR)
 	$(CXX) -c $(CXXFLAGS) $(INC) $< -o $@
 
-$(BUILD_DIR):
+$(BUILD_DIR) $(OBJDIR):
 	@$(MKDIR) $@
 
 .PHONY: clean
 clean::
-	@$(RM) *.o $(LIBCAPABLE) $(BUILD_DIR)/$(LIBCAPABLE)
+	@$(RM) *.o $(OBJ) $(LIBCAPABLE) $(BUILD_DIR)/$(LIBCAPABLE)
 	@$(RM) $(LIBCAPABLE_STATIC) $(BUILD_DIR)/$(LIBCAPABLE_STATIC)

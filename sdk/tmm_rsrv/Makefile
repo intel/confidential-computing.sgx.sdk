@@ -31,29 +31,33 @@
 
 include ../../buildenv.mk
 
+# Per-variant object directory (BUILD_DIR is set per-variant in buildenv.mk)
+OBJDIR := $(BUILD_DIR)/obj/tmm_rsrv
+
 CXXFLAGS += $(ENCLAVE_CXXFLAGS) -Werror -fno-rtti -fno-exceptions
 
-CPPLAGS += -I$(COMMON_DIR)/inc/              \
+CPPFLAGS += -I$(COMMON_DIR)/inc/              \
            -I$(COMMON_DIR)/inc/internal/     \
            -I$(COMMON_DIR)/inc/tlibc         \
            -I$(LINUX_SDK_DIR)/trts/
 
 
 SRC  := $(wildcard ./*.cpp)
-OBJS := $(sort $(SRC:.cpp=.o))
+OBJS := $(sort $(addprefix $(OBJDIR)/, $(notdir $(SRC:.cpp=.o))))
 
-LIBMM := libsgx_tmm_rsrv.a
+LIBMM := $(BUILD_DIR)/libsgx_tmm_rsrv.a
 
 .PHONY: all
-all: $(LIBMM) | $(BUILD_DIR)
-	$(CP) $(LIBMM) $|
+all: $(LIBMM)
 
-
-$(LIBMM): $(OBJS)
+$(LIBMM): $(OBJS) | $(BUILD_DIR)
 	$(AR) rcsD $@ $^
 
-$(OBJS): %.o:%.cpp
-	$(CXX) -c $(CXXFLAGS) $(CPPLAGS) $< -o $@
+$(OBJDIR)/%.o: %.cpp | $(OBJDIR)
+	$(CXX) -c $(CXXFLAGS) $(CPPFLAGS) $< -o $@
+
+$(OBJDIR):
+	@$(MKDIR) $@
 
 $(BUILD_DIR):
 	@$(MKDIR) $@

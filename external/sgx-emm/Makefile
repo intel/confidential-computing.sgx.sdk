@@ -29,6 +29,10 @@
 include ../../buildenv.mk
 
 EMM_DIR = emm_src
+# Build variant-specific objects/archives under build_<variant> to prevent
+# mitigation cross-contamination when passes run without an intervening clean.
+EMM_BUILD = build_$(BUILD_VARIANT)
+OBJDIR = $(EMM_BUILD)/obj
 
 CPPFLAGS += -I$(EMM_DIR)/include      \
             -I$(COMMON_DIR)/inc/tlibc \
@@ -41,10 +45,15 @@ C_Files := $(EMM_DIR)/bit_array.c   \
            $(EMM_DIR)/emm_private.c \
            $(EMM_DIR)/sgx_mm.c
 
-OBJS := $(C_Files:.c=.o)
+OBJS := $(addprefix $(OBJDIR)/, $(notdir $(C_Files:.c=.o)))
 OBJS := $(sort $(OBJS))
 
-LIB_NAME := libsgx_mm.a
+LIB_NAME := $(EMM_BUILD)/libsgx_mm.a
+# Keep the consumed filename/path shape for sdk/trts packaging, but it still
+# lands in a variant-specific BUILD_DIR (build/linux, build/linuxLOAD, ...).
+LIB_STAGED := $(BUILD_DIR)/libsgx_mm.a
+
+vpath %.c $(EMM_DIR)
 
 CHECK_SOURCE :=
 ifeq ("$(wildcard $(EMM_DIR)/sgx_mm.c)", "")
@@ -54,12 +63,18 @@ endif
 .PHONY: all clean emm_code
 
 all: $(LIB_NAME) | $(BUILD_DIR)
-	$(CP) $(LIB_NAME) $|
+	$(CP) $(LIB_NAME) $(LIB_STAGED)
 
-$(LIB_NAME): $(CHECK_SOURCE) $(OBJS)
+$(OBJDIR):
+	@$(MKDIR) $@
+
+$(EMM_BUILD):
+	@$(MKDIR) $@
+
+$(LIB_NAME): $(CHECK_SOURCE) $(OBJS) | $(EMM_BUILD)
 	$(AR) rcs $@ $(OBJS)
 
-$(OBJS): %.o: %.c
+$(OBJS): $(OBJDIR)/%.o: %.c | $(OBJDIR)
 	$(CC) -c $(COMMON_FLAGS) $(ENCLAVE_CFLAGS) $(CPPFLAGS) $< -o $@
 
 $(BUILD_DIR):
@@ -73,6 +88,12 @@ else
 	git clone -b sgx-emm-1.0.3 https://github.com/intel/sgx-emm.git --depth 1 $(EMM_DIR)
 endif
 
-clean:
-	@$(RM) $(LIB_NAME) $(OBJS) $(BUILD_DIR)/$(LIB_NAME) *.bak *~
+.PHONY: clean_legacy
+# One-off: the pre-per-variant build compiled in-source and archived here. Paths
+# are literal, never variables, so an overridden build dir cannot widen the delete.
+clean_legacy:
+	@$(RM) emm_src/*.o libsgx_mm.a
+
+clean: clean_legacy
+	@$(RM) -r $(addprefix build_,$(SGX_BUILD_VARIANTS)) $(LIB_STAGED) *.bak *~
 

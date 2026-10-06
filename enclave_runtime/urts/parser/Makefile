@@ -44,7 +44,12 @@ endif
 SRCS := $(wildcard *.cpp)
 SRCS := $(filter-out elfparser.cpp, $(SRCS))
 SRCS := $(filter-out shared_object_parser.cpp, $(SRCS))
-OBJS := $(sort $(SRCS:.cpp=.o))
+
+# libenclaveparser.a lands here rather than $(BUILD_DIR) because sign_tool links
+# it with -L on this directory. It needs no per-variant copy: `all` is phony, so
+# every pass re-archives it from its own objects, and sign_tool alone builds it.
+OBJDIR := $(BUILD_DIR)/obj/enclaveparser
+OBJS := $(sort $(addprefix $(OBJDIR)/, $(SRCS:.cpp=.o)))
 
 TARGET := libenclaveparser.a
 
@@ -63,6 +68,12 @@ CXXFLAGS += -I$(COMMON_DIR)/inc/         \
 all: $(OBJS)
 	$(AR) rcs $(TARGET) $^
 
+$(OBJDIR)/%.o: %.cpp | $(OBJDIR)
+	$(CXX) -c $(CXXFLAGS) $(CPPFLAGS) $< -o $@
+
+$(OBJDIR):
+	@$(MKDIR) $@
+
 .PHONY: clean
 clean:
-	$(RM) *~ $(OBJS) $(TARGET)
+	$(RM) *~ *.o $(OBJS) $(TARGET)

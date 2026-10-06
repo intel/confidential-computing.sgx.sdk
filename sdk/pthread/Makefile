@@ -7,6 +7,9 @@
 TOP_DIR = ../..
 include ../../buildenv.mk
 
+# Per-variant object directory (BUILD_DIR is set per-variant in buildenv.mk)
+OBJDIR := $(BUILD_DIR)/obj/pthread
+
 CXXFLAGS += $(ENCLAVE_CXXFLAGS) -Werror -fno-exceptions -fno-rtti
 
 #libsgx_pthread.a must be built with -fpic option, or pthread will crash in SIM mode
@@ -18,22 +21,23 @@ CPPFLAGS := -I$(COMMON_DIR)/inc/internal \
             -I$(COMMON_DIR)/inc/tlibc    \
             -I$(COMMON_DIR)/../sdk/trts
 
-OBJ := pthread.o \
-       pthread_once.o \
-       pthread_mutex.o \
-       pthread_cond.o \
-       pthread_tls.o \
-       pthread_rwlock.o
+OBJ_NAMES := pthread.o \
+             pthread_once.o \
+             pthread_mutex.o \
+             pthread_cond.o \
+             pthread_tls.o \
+             pthread_rwlock.o
+
+OBJ := $(addprefix $(OBJDIR)/, $(OBJ_NAMES))
 
 EDGER8R_DIR = $(LINUX_SDK_DIR)/edger8r/linux
 EDGER8R = $(EDGER8R_DIR)/_build/Edger8r.native
-LIBPTHREAD := libsgx_pthread.a
+LIBPTHREAD := $(BUILD_DIR)/libsgx_pthread.a
 
 .PHONY:all
-all: $(LIBPTHREAD) | $(BUILD_DIR)
-	$(CP) $(LIBPTHREAD) $|
+all: $(LIBPTHREAD)
 
-pthread.o: $(COMMON_DIR)/inc/sgx_pthread_t.h
+$(OBJDIR)/pthread.o: $(COMMON_DIR)/inc/sgx_pthread_t.h
 
 $(COMMON_DIR)/inc/sgx_pthread_t.h: $(COMMON_DIR)/inc/sgx_pthread.edl $(EDGER8R)
 	$(EDGER8R) --header-only --trusted --search-path $(TOP_DIR)/common/inc sgx_pthread.edl
@@ -41,18 +45,21 @@ $(COMMON_DIR)/inc/sgx_pthread_t.h: $(COMMON_DIR)/inc/sgx_pthread.edl $(EDGER8R)
 $(EDGER8R):
 	$(MAKE) -C $(EDGER8R_DIR)
 
-$(LIBPTHREAD): $(OBJ)
+$(LIBPTHREAD): $(OBJ) | $(BUILD_DIR)
 	$(AR) rcs $@ $^
 
-$(OBJ): %.o: %.cpp
+$(OBJDIR)/%.o: %.cpp | $(OBJDIR)
 	$(CXX) -c $(CXXFLAGS) $(CPPFLAGS) $< -o $@
+
+$(OBJDIR):
+	@$(MKDIR) $@
 
 $(BUILD_DIR):
 	@$(MKDIR) $@
 
 .PHONY: clean
 clean:
-	@$(RM) *.o *.a $(BUILD_DIR)/$(LIBPTHREAD)
+	@$(RM) -r $(OBJDIR) $(LIBPTHREAD)
 	@$(RM) sgx_pthread_t.*
 	$(MAKE) -C $(EDGER8R_DIR) clean
 

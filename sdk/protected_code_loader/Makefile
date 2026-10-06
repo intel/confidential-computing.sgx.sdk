@@ -18,13 +18,16 @@ ifeq ($(ARCH), x86)
     $(error x86 build is not supported, only x64!!)
 endif
 
-# output dir for simulation build objects
-SIM_DIR             := simulation/
-SIM_OBJ_DIR         := $(SIM_DIR)
+# Per-variant object directory (BUILD_DIR is set per-variant in buildenv.mk).
+# Keeping objects out-of-tree is what lets the LOAD/CF/default passes coexist
+# without a clean in between.
+OBJDIR              := $(BUILD_DIR)/obj/pcl
+# output dir for simulation build objects (kept under the per-variant OBJDIR)
+SIM_OBJ_DIR         := $(OBJDIR)/simulation/
 
 
-PCL_SIM_LIB         := libsgx_pclsim.a
-PCL_LIB             := libsgx_pcl.a
+PCL_SIM_LIB         := $(OBJDIR)/libsgx_pclsim.a
+PCL_LIB             := $(OBJDIR)/libsgx_pcl.a
 
 # source files
 PCL_ASM_FILES       := crypto/pcl_vpaes-x86_64.s \
@@ -46,9 +49,9 @@ PCL_SIM_C_FILES		:= $(PCL_C_FILES) crypto/pcl_cmac.c
 PCL_SIM_CPP_FILES	:= $(PCL_CPP_FILES) unseal/sim/pcl_deriv.cpp unseal/sim/pcl_t_instructions.cpp
 
 # object files
-PCL_CPP_OBJECTS			:= $(PCL_CPP_FILES:%.cpp=%.o)
-PCL_C_OBJECTS			:= $(PCL_C_FILES:%.c=%.o)
-PCL_ASM_OBJECTS			:= $(PCL_ASM_FILES:%.s=%.o)
+PCL_CPP_OBJECTS			:= $(addprefix $(OBJDIR)/, $(PCL_CPP_FILES:%.cpp=%.o))
+PCL_C_OBJECTS			:= $(addprefix $(OBJDIR)/, $(PCL_C_FILES:%.c=%.o))
+PCL_ASM_OBJECTS			:= $(addprefix $(OBJDIR)/, $(PCL_ASM_FILES:%.s=%.o))
 
 # simulation objects
 PCL_SIM_CPP_OBJECTS		:= $(PCL_SIM_CPP_FILES:%.cpp=$(SIM_OBJ_DIR)%.o)
@@ -141,19 +144,19 @@ $(PCL_SIM_LIB):$(PCL_SIM_CPP_OBJECTS) $(PCL_ASM_OBJECTS) $(PCL_SIM_C_OBJECTS)
 	@echo "AR   <=  $@"
 
 
-%.o: %.s
+$(OBJDIR)/%.o: %.s
 	$(PCLVERBOSE)mkdir -p $(@D)
 	$(PCLVERBOSE)$(CC) $(PCL_LIB_C_FLAGS) -c $< -o $@ 
 	$(PCLVERBOSE)$(call rename_nip_sections,$@)
 	@echo "CC  <=  $<"
 
-%.o: %.c
+$(OBJDIR)/%.o: %.c
 	$(PCLVERBOSE)mkdir -p $(@D)
 	$(PCLVERBOSE)$(CC) $(PCL_LIB_C_FLAGS) -c $< -o $@
 	$(PCLVERBOSE)$(call rename_nip_sections,$@)
 	@echo "CC  <=  $<"
 
-%.o: %.cpp
+$(OBJDIR)/%.o: %.cpp
 	$(PCLVERBOSE)mkdir -p $(@D)
 	$(PCLVERBOSE)$(CXX) $(PCL_LIB_CPP_FLAGS) -c $< -o $@
 	$(PCLVERBOSE)$(call rename_nip_sections,$@)
@@ -178,10 +181,15 @@ $(SIM_OBJ_DIR)%.o: %.cpp
 	$(PCLVERBOSE)$(call rename_nip_sections,$@)
 	@echo "CXX  <=  $<"
 
+.PHONY: clean_legacy
+# One-off: the pre-per-variant build compiled in-source and archived here. Paths
+# are literal, never variables, so an overridden build dir cannot widen the delete.
+clean_legacy:
+	$(PCLVERBOSE)$(RM) -r *.o crypto/*.o unseal/*.o libsgx_pcl.a libsgx_pclsim.a simulation/
+
 .PHONY: clean
-clean:
-	$(PCLVERBOSE)$(RM) $(PCL_LIB) $(PCL_SIM_LIB) $(PCL_CPP_OBJECTS) $(PCL_ASM_OBJECTS) $(PCL_C_OBJECTS) $(PCL_SIM_CPP_OBJECTS) $(PCL_SIM_C_OBJECTS)
-	$(PCLVERBOSE)rm -rf $(SIM_DIR) $(BUILD_DIR)/$(PCL_LIB) $(BUILD_DIR)/$(PCL_SIM_LIB)
+clean: clean_legacy
+	$(PCLVERBOSE)$(RM) -rf $(OBJDIR) $(BUILD_DIR)/libsgx_pcl.a $(BUILD_DIR)/libsgx_pclsim.a
 
 .PHONY: rebuild
 rebuild:

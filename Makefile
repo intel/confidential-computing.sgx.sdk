@@ -80,12 +80,18 @@ sdk_no_mitigation:
 	$(MAKE) -C sdk/ USE_OPT_LIBS=$(USE_OPT_LIBS)
 
 sdk:
-	$(MAKE) -C sdk/ clean MITIGATION-CVE-2020-0551=LOAD
 	$(MAKE) -C sdk/ MODE=$(MODE) MITIGATION-CVE-2020-0551=LOAD
-	$(MAKE) -C sdk/ clean MITIGATION-CVE-2020-0551=CF
 	$(MAKE) -C sdk/ MODE=$(MODE) MITIGATION-CVE-2020-0551=CF
-	$(MAKE) -C sdk/ clean
 	$(MAKE) -C sdk/ MODE=$(MODE)
+# Builds the full sdk/ list 3x (LOAD, CF, default): the CVE-2020-0551 (LVI) mitigation
+# produces a different binary per variant for every enclave-side lib. No `clean` between
+# passes because each component compiles its objects into its own per-variant tree
+# (build/linux{,LOAD,CF}, build/<variant>/obj/..., and externals' build_<variant>/ dirs),
+# so no build tree is shared across variants. See BUILD_VARIANT in buildenv.mk.
+# Mitigation-independent targets (sim, untrusted, tools) are rebuilt every pass but
+# packaged only from the default pass. Pre-existing behavior, not something this
+# per-variant-tree work changes; skipping the redundant rebuilds for these targets
+# is a candidate for a follow-up optimization.
 
 servtd_attest:
 	@test -L common/inc/sgx_mm.h \
@@ -158,12 +164,12 @@ rpm_libsgx_headers_pkg:
 rpm_psw_pkg: rpm_enclave_runtime rpm_libsgx_headers_pkg
 
 # All RPMs
-# Build in two serial phases on purpose: rpm_sdk_pkg runs the destructive `sdk` target
-# (`make -C sdk/ clean` LOAD/CF/default), which wipes the shared sdk/build/linux; the
-# enclave-runtime packages build their libs (enclave_common/urts) into that SAME dir.
-# As parallel prerequisites under -j a clean pass could delete the freshly-built runtime
-# .so before it is packaged. An order-only prereq on the shared rpm_enclave_runtime would
-# force standalone runtime builds to drag in the whole SDK, so sequence here instead.
+# Build in two serial phases on purpose: rpm_sdk_pkg runs the `sdk` target, whose default
+# pass writes into the shared build/linux; the enclave-runtime packages build their libs
+# (enclave_common/urts) into that SAME dir. Running them as parallel prerequisites under
+# -j would let the two passes interleave in one output directory. An order-only prereq on
+# the shared rpm_enclave_runtime would force standalone runtime builds to drag in the whole
+# SDK, so sequence here instead.
 .PHONY: rpm
 rpm:
 	$(MAKE) rpm_sdk_pkg
@@ -242,8 +248,8 @@ distclean:
 # the file defines a `coverage` target, which would become the default goal.
 include $(CURDIR)/coverage-report.mk
 
-# The root `all` only prints tips, and `make sdk` rebuilds three times with a
-# clean in between, which would wipe the counters.
+# The root `all` only prints tips, and `make sdk` rebuilds three times (one pass
+# per mitigation flavor), which is not what the coverage counters want.
 COV_GOALS := ut-components
 
 # Spelled out here rather than in the include: CI greps this file for the target.

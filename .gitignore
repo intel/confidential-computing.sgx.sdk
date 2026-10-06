@@ -22,6 +22,11 @@ sdk/simulation/SEConfigureCPUSVN/linux/sgx_config_cpusvn
 # Out-of-tree build directories
 _build/
 /build/
+# Per-variant out-of-tree build trees (build_linux / build_linuxLOAD / build_linuxCF)
+**/*build_linux*/
+# flock markers used by the autotools autogen.sh scripts to serialize source-tree
+# preparation across parallel variant builds; intentionally never unlinked.
+**/.sgx-autogen.lock
 
 # files downloaded in preparation phase
 BSD-3-Clause.txt

@@ -31,6 +31,9 @@
 
 include ../../../buildenv.mk
 
+# Per-variant object directory (BUILD_DIR is set per-variant in buildenv.mk)
+OBJDIR := $(BUILD_DIR)/obj/tseal
+
 CXXFLAGS += $(ENCLAVE_CXXFLAGS) -Werror -fno-rtti -fno-exceptions
 
 CPPFLAGS := -I$(COMMON_DIR)/inc/                    \
@@ -39,23 +42,29 @@ CPPFLAGS := -I$(COMMON_DIR)/inc/                    \
             -I../                                   \
             -I$(LINUX_SDK_DIR)/tlibcxx/include
 
-OBJ1 := tSeal.o tSeal_aad.o tSeal_internal.o tSeal_util.o
-OBJS := $(OBJ1)
+OBJ_NAMES := tSeal.o tSeal_aad.o tSeal_internal.o tSeal_util.o
+OBJS := $(addprefix $(OBJDIR)/, $(OBJ_NAMES))
 
-LIBTSEAL := libtSeal.a
+LIBTSEAL := $(BUILD_DIR)/libtSeal.a
 
 .PHONY: all
 all: $(LIBTSEAL)
 
-$(LIBTSEAL): $(OBJS)
+$(LIBTSEAL): $(OBJS) | $(BUILD_DIR)
 	$(AR) rcs $@ $^
 
-$(OBJS): %.o: ../%.cpp
+$(OBJDIR)/%.o: ../%.cpp | $(OBJDIR)
 	$(CXX) -c $(CXXFLAGS) $(CPPFLAGS) $< -o $@
+
+$(OBJDIR):
+	@$(MKDIR) $@
+
+$(BUILD_DIR):
+	@$(MKDIR) $@
 
 .PHONY: clean
 clean:
-	@$(RM) $(OBJS) $(LIBTSEAL)
+	@$(RM) -r $(OBJDIR) $(LIBTSEAL)
 
 .PHONY: rebuild
 rebuild: 

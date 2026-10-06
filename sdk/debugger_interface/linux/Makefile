@@ -19,7 +19,8 @@ endif
 OBJ1 := se_memory.o se_trace.o
 OBJ2 := se_ptrace.o ptrace_version.o
 
-OBJS := $(OBJ1) $(OBJ2)
+OBJDIR := $(BUILD_DIR)/obj/debugger_interface
+OBJS := $(addprefix $(OBJDIR)/, $(OBJ1) $(OBJ2))
 
 
 GDB_PLUGINS_FILES := gdb-sgx-plugin/sgx_emmt.py         \
@@ -35,7 +36,7 @@ TARGET      := libsgx_ptrace.so
 
 
 .PHONY: all
-all: $(TARGET) install
+all: $(BUILD_DIR)/$(TARGET) install
 
 .PHONY: unittests test
 unittests:
@@ -45,23 +46,22 @@ test:
 	+$(MAKE) -C test test
 
 .PHONY:install
-install: $(TARGET) | $(GDB_OUT_DIR) $(GDB_PLUGINS_FILES)
+install: $(BUILD_DIR)/$(TARGET) | $(GDB_OUT_DIR) $(GDB_PLUGINS_FILES)
 	$(CP) $(GDB_PLUGINS_FILES) $(GDB_OUT_DIR)
-	$(CP) $(TARGET) $(BUILD_DIR)
 
-$(TARGET): $(OBJS)
+$(BUILD_DIR)/$(TARGET): $(OBJS) | $(BUILD_DIR)
 	$(CC) $(CFLAGS) -shared -o $@ $^ $(LDLIBS) $(COMMON_LDFLAGS) -Wl,--gc-sections
 
-$(OBJ1): %.o: $(COMMON_DIR)/src/%.c
+$(addprefix $(OBJDIR)/, $(OBJ1)): $(OBJDIR)/%.o: $(COMMON_DIR)/src/%.c | $(OBJDIR)
 	$(CC) -c $(CFLAGS) $(CPPFLAGS) $< -o $@
 
-$(OBJ2): %.o: %.c
+$(addprefix $(OBJDIR)/, $(OBJ2)): $(OBJDIR)/%.o: %.c | $(OBJDIR)
 	$(CC) -c $(CFLAGS) $(CPPFLAGS) $< -o $@
 
 $(GDB_OUT_DIR):
 	@$(MKDIR) $@
 
-$(BUILD_DIR):
+$(BUILD_DIR) $(OBJDIR):
 	@$(MKDIR) $@
 
 .PHONY: clean

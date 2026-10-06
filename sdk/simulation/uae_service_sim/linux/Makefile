@@ -33,25 +33,33 @@ EXTERNAL_LIB += -L$(RDRAND_LIBDIR) -lrdrand
 EXTERNAL_LIB += -L$(RDRAND_LIBDIR) -lrt
 EXTERNAL_LIB += -ldl $(CRYPTO_LIB)
 
-vpath %.cpp $(LINUX_SDK_DIR)/simulation/urtssim \
+vpath %.cpp . .. $(LINUX_SDK_DIR)/simulation/urtssim \
             $(COMMON_DIR)/src
 
-vpath %.c   $(COMMON_DIR)/src
+vpath %.c   . $(COMMON_DIR)/src
+
+# .so links here: its recipe derives the .lds name from $@.
+OBJDIR := $(BUILD_DIR)/obj/sim_uae_service
 
 CPP_SRC := $(wildcard *.cpp ../*.cpp) cpusvn_util.cpp sgx_read_rand.cpp
 CPP_SRC += crypto_evp_digest.cpp crypto_cmac_128.cpp
 C_SRC   := se_trace.c se_thread.c
 
-OBJ := $(sort $(CPP_SRC:.cpp=.o)) \
-       $(C_SRC:.c=.o)
+# Sort before flattening: the original paths ('../x.o') order differently than
+# their basenames, and that order is the link order.
+OBJ := $(addprefix $(OBJDIR)/, $(notdir $(sort $(CPP_SRC:.cpp=.o)))) \
+       $(addprefix $(OBJDIR)/, $(C_SRC:.c=.o))
 
-LIBNAME = libsgx_quote_ex_sim.so libsgx_uae_service_sim.so
+# Linked per variant, like the objects: a single source-tree .so would look up to
+# date to the next pass and be published as that variant's binary.
+LIBNAME = $(addprefix $(BUILD_DIR)/, libsgx_quote_ex_sim.so libsgx_uae_service_sim.so)
 LIBUAE_SERVICE_DEPLOY := $(LIBNAME:_sim.so=_deploy.so)
 
+# Name-only view of the target: version scripts and sonames must not inherit $(BUILD_DIR).
+TARGET_NAME = $(notdir $@)
+
 .PHONY: all
-all: $(LIBNAME) $(LIBUAE_SERVICE_DEPLOY) $(LEGACY_LIBUAE_SERVICE_DEPLOY) | $(BUILD_DIR)
-	@$(foreach lib,$(LIBNAME),$(CP) $(lib) $|;)
-	@$(foreach lib,$(LIBUAE_SERVICE_DEPLOY),$(CP) $(lib) $|;)
+all: $(LIBNAME) $(LIBUAE_SERVICE_DEPLOY) $(LEGACY_LIBUAE_SERVICE_DEPLOY)
 
 .PHONY: unittests test
 unittests:
@@ -60,20 +68,23 @@ unittests:
 test:
 	+$(MAKE) -C test test
 
-libsgx_%_sim.so: $(OBJ) -lrdrand
-	$(CXX) $(CXXFLAGS) $^ -shared $(LDUFLAGS) $(CET_LDFLAGS) -Wl,--version-script=$(@:_sim.so=.lds) -Wl,--gc-sections $(EXTERNAL_LIB) -o $@
+$(BUILD_DIR)/libsgx_%_sim.so: $(OBJ) -lrdrand | $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) $^ -shared $(LDUFLAGS) $(CET_LDFLAGS) -Wl,--version-script=$(TARGET_NAME:_sim.so=.lds) -Wl,--gc-sections $(EXTERNAL_LIB) -o $@
 
 # One-off suppress of deprecated API warnings (token-based launch control is deprecated but we want to leave behind hollow symbols for ABI compat)
-../licensing_sim.o: ../licensing_sim.cpp
+$(OBJDIR)/licensing_sim.o: ../licensing_sim.cpp | $(OBJDIR)
 	$(CXX) $(CXXFLAGS) $(CPPFLAGS) -Wno-deprecated -c $< -o $@
 
-../quoting_sim.o: CXXFLAGS += -Wno-deprecated-declarations
+$(OBJDIR)/quoting_sim.o: CXXFLAGS += -Wno-deprecated-declarations
 
-%.o: %.c
+$(OBJDIR)/%.o: %.c | $(OBJDIR)
 	$(CC) $(CFLAGS) -Werror -fPIC -c $< -o $@
 
-%.o: %.cpp
+$(OBJDIR)/%.o: %.cpp | $(OBJDIR)
 	$(CXX) $(CXXFLAGS) $(CPPFLAGS) -c $< -o $@
+
+$(OBJDIR):
+	@$(MKDIR) $@
 
 -lrdrand: $(RDRAND_MAKEFILE)
 	$(MAKE) -C $(RDRAND_LIBDIR)
@@ -86,11 +97,11 @@ else
 	@cd $(RDRAND_LIBDIR);./configure CFLAGS=-fPIC
 endif
 
-libsgx_%_deploy.so: ../libsgx_%_deploy.c
-	$(CC) -I$(COMMON_DIR)/inc $(CET_FLAGS) $(CET_LDFLAGS) -fPIC -shared -Wl,-soname=$(@:_deploy.so=.so.$(call get_major_version,$(call get_version_name,$@))) $< -o $@
+$(BUILD_DIR)/libsgx_%_deploy.so: ../libsgx_%_deploy.c | $(BUILD_DIR)
+	$(CC) -I$(COMMON_DIR)/inc $(CET_FLAGS) $(CET_LDFLAGS) -fPIC -shared -Wl,-soname=$(TARGET_NAME:_deploy.so=.so.$(call get_major_version,$(call get_version_name,$(TARGET_NAME)))) $< -o $@
 
-libsgx_uae_service_deploy.so: $(wildcard ../*_deploy.c)
-	$(CC) -I$(COMMON_DIR)/inc $(CET_FLAGS) $(CET_LDFLAGS) -fPIC -shared -Wl,-soname=$(@:_deploy.so=.so) $^ -o $@
+$(BUILD_DIR)/libsgx_uae_service_deploy.so: $(wildcard ../*_deploy.c) | $(BUILD_DIR)
+	$(CC) -I$(COMMON_DIR)/inc $(CET_FLAGS) $(CET_LDFLAGS) -fPIC -shared -Wl,-soname=$(TARGET_NAME:_deploy.so=.so) $^ -o $@
 
 $(BUILD_DIR):
 	@$(MKDIR) $@
@@ -100,8 +111,9 @@ clean:
 	+$(MAKE) -C test clean
 	@$(RM) *.o
 	@$(RM) ../*.o *.orig
-	@$(RM) $(LIBNAME) $(addprefix $(BUILD_DIR)/,$(LIBNAME))
-	@$(RM) $(LIBUAE_SERVICE_DEPLOY) $(addprefix $(BUILD_DIR)/,$(LIBUAE_SERVICE_DEPLOY))
+	@$(RM) $(LIBNAME)
+	@$(RM) $(LIBUAE_SERVICE_DEPLOY)
+	@$(RM) -r $(OBJDIR)
 ifeq ($(RDRAND_MAKEFILE), $(wildcard $(RDRAND_MAKEFILE)))
 	@$(MAKE) distclean -C $(RDRAND_LIBDIR)
 endif

@@ -6,6 +6,9 @@
 
 include ../../buildenv.mk
 
+# Per-variant object directory (BUILD_DIR is set per-variant in buildenv.mk)
+OBJDIR := $(BUILD_DIR)/obj/tlibc
+
 CFLAGS   += $(ENCLAVE_CFLAGS) -Werror=format-security -D_TLIBC_GNU_
 ASFLAGS  := $(CFLAGS)
 CFLAGS   += -std=c99
@@ -33,30 +36,38 @@ LIBC_OBJS := $(LIBC_C_SRCS:.c=.o)
 LIBC_OBJS += $(LIBC_CPP_SRCS:.cpp=.o)
 LIBC_OBJS += $(LIBC_ASM_SRCS:.S=.o)
 LIBC_OBJS := $(sort $(LIBC_OBJS))
+LIBC_OBJS_FULL := $(patsubst %.o,$(OBJDIR)/%.o,$(LIBC_OBJS))
 
-LIBC_NAME    := libtlibc.a
+LIBC_NAME    := $(BUILD_DIR)/libtlibc.a
 
 .PHONY: all
-all: $(LIBC_NAME) | $(BUILD_DIR) 
+all: $(LIBC_NAME)
 
-$(LIBC_NAME): $(LIBC_OBJS)
+$(LIBC_NAME): $(LIBC_OBJS_FULL) | $(BUILD_DIR)
 	$(AR) rcs $@ $^
 
-string/consttime_memequal.o: string/consttime_memequal.c
+$(OBJDIR)/string/consttime_memequal.o: string/consttime_memequal.c | $(OBJDIR)
+	@$(MKDIR) $(dir $@)
 	$(CC)  $(filter-out -O2,$(CFLAGS)) -O1 $(CPPFLAGS) -c $< -o $@
 	
-%.o: %.c
+$(OBJDIR)/%.o: %.c | $(OBJDIR)
+	@$(MKDIR) $(dir $@)
 	$(CC)  $(CFLAGS)   $(CPPFLAGS) -c $< -o $@
 
-%.o: %.cpp
+$(OBJDIR)/%.o: %.cpp | $(OBJDIR)
+	@$(MKDIR) $(dir $@)
 	$(CXX) $(CXXFLAGS) $(CPPFLAGS) -c $< -o $@
 
-%.o: %.S
+$(OBJDIR)/%.o: %.S | $(OBJDIR)
+	@$(MKDIR) $(dir $@)
 	$(CC)  $(ASFLAGS)  $(CPPFLAGS) -c $< -o $@
+
+$(OBJDIR):
+	@$(MKDIR) $@
 
 $(BUILD_DIR):
 	$(MKDIR) $@
 
 .PHONY: clean
 clean:
-	@$(RM) $(LIBC_NAME) $(LIBC_OBJS)
+	@$(RM) -r $(OBJDIR) $(LIBC_NAME)

@@ -63,6 +63,17 @@ LIBTLIBC   := $(BUILD_DIR)/libsgx_tstdc.a
 LIBTCXX    := $(BUILD_DIR)/libsgx_tcxx.a
 LIBTSE     := $(BUILD_DIR)/libsgx_tservice.a
 
+# The top-level `sdk:` target rebuilds this whole list 3x (LOAD, CF, default). Only libs on
+# the production runtime path are CVE-2020-0551 (LVI) mitigation-sensitive, so only those are
+# built and packaged per variant; the rest are mitigation-independent and packaged only from
+# the default pass. The BOMs under linux/installer/common/sdk/BOMs/ are authoritative for what
+# ships: sdk_cve_2020_0551_{load,cf}.txt (the per-variant libs from build/linux{LOAD,CF}/) and
+# sdk_x64.txt (the default build/linux/ set: those libs plus the mitigation-independent
+# simulation, untrusted host-side, compat-shim, and tool targets). All three copies ship
+# side-by-side; each consumer links the one matching its own MITIGATION-CVE-2020-0551 flag.
+# (utls is untrusted-side but on the production path, so it is per-variant like ttls/tdx_tls.)
+# The mitigation-independent targets are still rebuilt every pass -- a future split of
+# `components` could build them once instead of 3x.
 .PHONY: components
 components: tstdc tcxx tservice trts tcrypto tprotected_fs uprotected_fs ptrace sample_crypto libcapable simulation signtool edger8r tcmalloc sgx_pcl sgx_encrypt sgx_tswitchless sgx_uswitchless pthread openmp protobuf ttls utls tvl
 
@@ -77,12 +88,12 @@ ifndef SERVTD_ATTEST
 $(LIBTLIBC): tlibthread compiler-rt tsafecrt tsetjmp tmm_rsrv
 	$(MAKE) -C tlibc/ -j$(shell nproc) 2> /dev/null
 	@$(MKDIR) $(BUILD_DIR)/.compiler-rt $(BUILD_DIR)/.tlibthread $(BUILD_DIR)/.tsafecrt $(BUILD_DIR)/.tsetjmp $(BUILD_DIR)/.tmm_rsrv
-	@$(RM) -f $(BUILD_DIR)/.compiler-rt/*   && cd $(BUILD_DIR)/.compiler-rt && $(AR) x $(LINUX_SDK_DIR)/compiler-rt/libcompiler-rt.a
-	@$(RM) -f $(BUILD_DIR)/.tlibthread/*    && cd $(BUILD_DIR)/.tlibthread && $(AR) x $(LINUX_SDK_DIR)/tlibthread/libtlibthread.a
-	@$(RM) -f $(BUILD_DIR)/.tsafecrt/*      && cd $(BUILD_DIR)/.tsafecrt   && $(AR) x $(LINUX_SDK_DIR)/tsafecrt/libsgx_tsafecrt.a
-	@$(RM) -f $(BUILD_DIR)/.tsetjmp/*.o     && cd $(BUILD_DIR)/.tsetjmp    && $(AR) x $(LINUX_SDK_DIR)/tsetjmp/libsgx_tsetjmp.a
-	@$(RM) -f $(BUILD_DIR)/.tmm_rsrv/*.o    && cd $(BUILD_DIR)/.tmm_rsrv   && $(AR) x $(LINUX_SDK_DIR)/tmm_rsrv/libsgx_tmm_rsrv.a
-	$(CP) $(LINUX_SDK_DIR)/tlibc/libtlibc.a $@
+	@$(RM) -f $(BUILD_DIR)/.compiler-rt/*   && cd $(BUILD_DIR)/.compiler-rt && $(AR) x $(BUILD_DIR)/libcompiler-rt.a
+	@$(RM) -f $(BUILD_DIR)/.tlibthread/*    && cd $(BUILD_DIR)/.tlibthread && $(AR) x $(BUILD_DIR)/libtlibthread.a
+	@$(RM) -f $(BUILD_DIR)/.tsafecrt/*      && cd $(BUILD_DIR)/.tsafecrt   && $(AR) x $(BUILD_DIR)/libsgx_tsafecrt.a
+	@$(RM) -f $(BUILD_DIR)/.tsetjmp/*.o     && cd $(BUILD_DIR)/.tsetjmp    && $(AR) x $(BUILD_DIR)/libsgx_tsetjmp.a
+	@$(RM) -f $(BUILD_DIR)/.tmm_rsrv/*.o    && cd $(BUILD_DIR)/.tmm_rsrv   && $(AR) x $(BUILD_DIR)/libsgx_tmm_rsrv.a
+	$(CP) $(BUILD_DIR)/libtlibc.a $@
 	$(AR) qD $@ $(BUILD_DIR)/.compiler-rt/*.o
 	$(AR) qD $@ $(BUILD_DIR)/.tlibthread/*.o
 	$(AR) qD $@ $(BUILD_DIR)/.tsafecrt/*.o
@@ -95,11 +106,11 @@ else
 $(LIBTLIBC): tlibthread tsafecrt tsetjmp tmm_rsrv
 	$(MAKE) -C tlibc/ SERVTD_ATTEST=1 -j$(shell nproc) 2> /dev/null
 	@$(MKDIR) $(BUILD_DIR)/.tlibthread $(BUILD_DIR)/.tsafecrt $(BUILD_DIR)/.tsetjmp  $(BUILD_DIR)/.tmm_rsrv
-	@$(RM) -f $(BUILD_DIR)/.tlibthread/*    && cd $(BUILD_DIR)/.tlibthread && $(AR) x $(LINUX_SDK_DIR)/tlibthread/libtlibthread.a
-	@$(RM) -f $(BUILD_DIR)/.tsafecrt/*      && cd $(BUILD_DIR)/.tsafecrt   && $(AR) x $(LINUX_SDK_DIR)/tsafecrt/libsgx_tsafecrt.a
-	@$(RM) -f $(BUILD_DIR)/.tsetjmp/*       && cd $(BUILD_DIR)/.tsetjmp    && $(AR) x $(LINUX_SDK_DIR)/tsetjmp/libsgx_tsetjmp.a
-	@$(RM) -f $(BUILD_DIR)/.tmm_rsrv/*      && cd $(BUILD_DIR)/.tmm_rsrv    && $(AR) x $(LINUX_SDK_DIR)/tmm_rsrv/libsgx_tmm_rsrv.a
-	$(CP) $(LINUX_SDK_DIR)/tlibc/libtlibc.a $@
+	@$(RM) -f $(BUILD_DIR)/.tlibthread/*    && cd $(BUILD_DIR)/.tlibthread && $(AR) x $(BUILD_DIR)/libtlibthread.a
+	@$(RM) -f $(BUILD_DIR)/.tsafecrt/*      && cd $(BUILD_DIR)/.tsafecrt   && $(AR) x $(BUILD_DIR)/libsgx_tsafecrt.a
+	@$(RM) -f $(BUILD_DIR)/.tsetjmp/*       && cd $(BUILD_DIR)/.tsetjmp    && $(AR) x $(BUILD_DIR)/libsgx_tsetjmp.a
+	@$(RM) -f $(BUILD_DIR)/.tmm_rsrv/*      && cd $(BUILD_DIR)/.tmm_rsrv    && $(AR) x $(BUILD_DIR)/libsgx_tmm_rsrv.a
+	$(CP) $(BUILD_DIR)/libtlibc.a $@
 	$(AR) qD $@ $(BUILD_DIR)/.tlibthread/*.o
 	$(AR) qD $@ $(BUILD_DIR)/.tsafecrt/*.o
 	$(AR) qD $@ $(BUILD_DIR)/.tsetjmp/*.o
@@ -144,12 +155,12 @@ tcxx: $(LIBTCXX)
 $(LIBTCXX): cpprt tlibcxx
 	@$(MKDIR) $(BUILD_DIR)/.tlibcxx
 	@$(RM) -f $(BUILD_DIR)/.tlibcxx/*
-	@cd $(BUILD_DIR)/.tlibcxx    && $(AR) x $(LINUX_SDK_DIR)/tlibcxx/libcxx.a
-	$(CP) $(LINUX_SDK_DIR)/cpprt/libcpprt.a $@
+	@cd $(BUILD_DIR)/.tlibcxx    && $(AR) x $(BUILD_DIR)/libcxx.a
+	$(CP) $(BUILD_DIR)/libcpprt.a $@
 	$(AR) qD $@ $(BUILD_DIR)/.tlibcxx/*.o
 ifdef SERVTD_ATTEST
 	@$(MKDIR) $(BUILD_DIR)/.cpprt
-	@$(RM) -f $(BUILD_DIR)/.cpprt/*   && cd $(BUILD_DIR)/.cpprt && $(AR) x $(LINUX_SDK_DIR)/cpprt/libcpprt.a
+	@$(RM) -f $(BUILD_DIR)/.cpprt/*   && cd $(BUILD_DIR)/.cpprt && $(AR) x $(BUILD_DIR)/libcpprt.a
 else
 	@$(RM) -rf $(BUILD_DIR)/.tlibcxx
 endif
@@ -171,12 +182,12 @@ tlibcxx: $(BUILD_DIR)
 tservice: $(LIBTSE)
 
 # Depend on actual files, not PHONY targets, so parallel make waits for the files to exist.
-$(LIBTSE): $(LINUX_SDK_DIR)/selib/linux/libselib.a $(LINUX_SDK_DIR)/tseal/linux/libtSeal.a $(LINUX_SDK_DIR)/ec_dh_lib/libsgx_dh.a
+$(LIBTSE): $(BUILD_DIR)/libselib.a $(BUILD_DIR)/libtSeal.a $(BUILD_DIR)/libsgx_dh.a
 	@$(MKDIR) $(BUILD_DIR)/.tservice
 	@$(RM) -f $(BUILD_DIR)/.tservice/*
-	cd $(BUILD_DIR)/.tservice && $(AR) x $(LINUX_SDK_DIR)/tseal/linux/libtSeal.a
-	cd $(BUILD_DIR)/.tservice && $(AR) x $(LINUX_SDK_DIR)/ec_dh_lib/libsgx_dh.a
-	$(CP) $(LINUX_SDK_DIR)/selib/linux/libselib.a $@
+	cd $(BUILD_DIR)/.tservice && $(AR) x $(BUILD_DIR)/libtSeal.a
+	cd $(BUILD_DIR)/.tservice && $(AR) x $(BUILD_DIR)/libsgx_dh.a
+	$(CP) $(BUILD_DIR)/libselib.a $@
 	$(AR) rsD $@ $(BUILD_DIR)/.tservice/*.o
 	@$(RM) -rf  $(BUILD_DIR)/.tservice
 
@@ -192,11 +203,11 @@ tseal:
 ec_dh_lib:
 	$(MAKE) -C ec_dh_lib/
 
-$(LINUX_SDK_DIR)/selib/linux/libselib.a: selib
+$(BUILD_DIR)/libselib.a: selib
 
-$(LINUX_SDK_DIR)/tseal/linux/libtSeal.a: tseal
+$(BUILD_DIR)/libtSeal.a: tseal
 
-$(LINUX_SDK_DIR)/ec_dh_lib/libsgx_dh.a: ec_dh_lib
+$(BUILD_DIR)/libsgx_dh.a: ec_dh_lib
 
 # ---------------------------------------------------
 #  Other trusted libraries
@@ -294,7 +305,11 @@ sgx_uswitchless: edger8r
 #  simualtion libraries and tools
 # ---------------------------------------------------
 .PHONY: simulation
-simulation: edger8r
+# tservice first: tservice_sim/ reaches for the same $(BUILD_DIR)/lib{selib,tSeal,sgx_dh}.a
+# through its own recursive make, and sibling sub-makes share the jobserver but not the
+# dependency graph, so under -j both could archive the same files at once. Ordering them
+# leaves the files already present, which makes tservice_sim's own rules no-ops.
+simulation: edger8r tservice
 	$(MAKE) -C simulation/
 
 # ---------------------------------------------------
@@ -318,8 +333,33 @@ $(BUILD_DIR):
 .PHONY: servtd_attest
 servtd_attest: tstdc tcxx edger8r
 
+.PHONY: clean_legacy
+clean_legacy:
+	@echo "Cleaning legacy build artifacts (pre-per-variant-refactor)..."
+	@$(RM) -f compiler-rt/*.o compiler-rt/libcompiler-rt.a
+	@$(RM) -f tsetjmp/*.o tsetjmp/libsgx_tsetjmp.a
+	@$(RM) -f tlibthread/*.o tlibthread/libtlibthread.a
+	@$(RM) -f tsafecrt/pal/src/*.o tsafecrt/pal/src/safecrt/*.o tsafecrt/libsgx_tsafecrt.a
+	@$(RM) -f tmm_rsrv/*.o tmm_rsrv/libsgx_tmm_rsrv.a
+	@$(RM) -f pthread/*.o pthread/libsgx_pthread.a
+	@$(RM) -f tvl/*.o tvl/libsgx_dcap_tvl.a
+	@find tlibc -name '*.o' -delete 2>/dev/null || true
+	@$(RM) -f tlibc/libtlibc.a
+	@$(RM) -f trts/*.o trts/linux/*.o trts/linux/libsgx_trts.a trts/linux/libsgx_ossl_fips.a
+	@$(RM) -f selib/*.o selib/linux/libselib.a
+	@$(RM) -f tseal/*.o tseal/linux/libtSeal.a
+	@$(RM) -f ec_dh_lib/*.o ec_dh_lib/libsgx_dh.a
+	@$(RM) -f cpprt/libcpprt.a cpprt/linux/*.o cpprt/memory_manage/*.o cpprt/*.o
+	@$(RM) -rf cpprt/obj
+	@$(RM) -f tlibcxx/libcxx.a tlibcxx/src/*.o
+	@$(RM) -f ttls/*.o ttls/libsgx_ttls.a ttls/libtdx_tls.a ttls/tdx_*.o
+	@$(RM) -f utls/*.o utls/libsgx_utls.a utls/../ttls/*.o
+	@$(RM) -f protected_fs/sgx_tprotected_fs/*.o protected_fs/sgx_tprotected_fs/libsgx_tprotected_fs.a
+	@$(RM) -f switchless/sgx_tswitchless/*.o switchless/sgx_tswitchless/libsgx_tswitchless.a
+	@$(RM) -f tlibcrypto/*.o tlibcrypto/ipp/*.o tlibcrypto/sgxssl/*.o tlibcrypto/ipp/ipp_disp/intel64/*.o tlibcrypto/libsgx_tcrypto.a tlibcrypto/ipp/libsgx_tcrypto_ipp.a tlibcrypto/sgxssl/libsgx_tcrypto_sgxssl.a tlibcrypto/libsgx_disp.a
+
 .PHONY: clean
-clean:
+clean: clean_legacy
 	$(MAKE) -C tlibc/                              clean
 	$(MAKE) -C tlibthread/                         clean
 	$(MAKE) -C compiler-rt/                        clean

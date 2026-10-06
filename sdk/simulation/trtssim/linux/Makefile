@@ -58,8 +58,10 @@ TLS_DIR    := $(SIM_DIR)/uinst/linux/
 TLDR_DIR   := $(LINUX_SDK_DIR)/trts/linux/
 # The source for xsave/xrstor
 XSAVE_DIR     := $(COMMON_DIR)/src/linux/
+# Build simulation objects under BUILD_DIR to keep each mitigation pass isolated.
+OBJDIR := $(BUILD_DIR)/obj/trtssim
 
-TRTS1_OBJS  := init_enclave.o \
+TRTS1_OBJ_NAMES  := init_enclave.o \
                trts.o         \
                trts_ecall.o   \
                trts_ocall.o   \
@@ -70,29 +72,36 @@ TRTS1_OBJS  := init_enclave.o \
                trts_add_trim.o \
                trts_emm_sim.o
 
-TRTS2_OBJS  := trts_nsp.o
+TRTS2_OBJ_NAMES  := trts_nsp.o
+TRTS1_OBJS := $(addprefix $(OBJDIR)/, $(TRTS1_OBJ_NAMES))
+TRTS2_OBJS := $(addprefix $(OBJDIR)/, $(TRTS2_OBJ_NAMES))
 TRTS_OBJS := $(TRTS1_OBJS) $(TRTS2_OBJS)
 
-TINST_OBJS   := t_instructions.o \
+TINST_OBJ_NAMES   := t_instructions.o \
                 deriv.o
+TINST_OBJS := $(addprefix $(OBJDIR)/, $(TINST_OBJ_NAMES))
 
-LOWLIB_OBJS  := lowlib.o
+LOWLIB_OBJ_NAMES  := lowlib.o
+LOWLIB_OBJS := $(addprefix $(OBJDIR)/, $(LOWLIB_OBJ_NAMES))
 
-TLS_OBJS     := get_tcs.o \
+TLS_OBJ_NAMES     := get_tcs.o \
                 restore_tls.o
+TLS_OBJS := $(addprefix $(OBJDIR)/, $(TLS_OBJ_NAMES))
 
-TLDR_ASM_OBJS := trts_pic.o \
+TLDR_ASM_OBJ_NAMES := trts_pic.o \
                 metadata_sec.o \
                 xsave_gnu.o \
                 thunk.o
 
-TLDR_C_OBJS  := elf_parser.o  \
+TLDR_C_OBJ_NAMES  := elf_parser.o  \
                 global_init.o \
                 tls_support.o
+TLDR_ASM_OBJS := $(addprefix $(OBJDIR)/, $(TLDR_ASM_OBJ_NAMES))
+TLDR_C_OBJS := $(addprefix $(OBJDIR)/, $(TLDR_C_OBJ_NAMES))
 
 TLDR_OBJS := $(TLDR_ASM_OBJS) $(TLDR_C_OBJS)
 
-LIBTRTS := libsgx_trts_sim.a
+LIBTRTS := $(BUILD_DIR)/libsgx_trts_sim.a
 
 vpath %.cpp $(TRTS_DIR):$(TINST_DIR)
 vpath %.S   $(LOWLIB_DIR):$(TLDR_DIR):$(XSAVE_DIR)
@@ -100,16 +109,15 @@ vpath %.c   $(TLS_DIR):$(TLDR_DIR)
 
 # ------------------------------------------------------------
 .PHONY: all
-all: $(LIBTRTS) | $(BUILD_DIR)
-	$(CP) $< $|
+all: $(LIBTRTS)
 
-$(LIBTRTS): $(TRTS_OBJS) $(TINST_OBJS) $(LOWLIB_OBJS) $(TLS_OBJS) $(TLDR_OBJS) 
+$(LIBTRTS): $(TRTS_OBJS) $(TINST_OBJS) $(LOWLIB_OBJS) $(TLS_OBJS) $(TLDR_OBJS) | $(BUILD_DIR)
 	$(AR) rcsD $@ $(TRTS_OBJS) $(TINST_OBJS) $(LOWLIB_OBJS) $(TLS_OBJS) $(TLDR_OBJS)
 
 # ------------------------------------------------------------
 $(TRTS1_OBJS):    CPPFLAGS += -I$(COMMON_DIR)/inc/tlibc \
                              -I$(SIM_DIR)/tinst/
-$(TRTS2_OBJS): %.o:%.cpp
+$(TRTS2_OBJS): $(OBJDIR)/%.o: %.cpp | $(OBJDIR)
 	$(CXX) -c $(filter-out -fstack-protector-strong, $(CXXFLAGS)) -I$(SIM_DIR)/tinst/ $(CPPFLAGS) $< -o $@
 
 
@@ -131,12 +139,26 @@ $(TLDR_C_OBJS):  CPPFLAGS += -I$(COMMON_DIR)/inc/internal/linux/ \
 
 $(TLDR_ASM_OBJS): ASFLAGS += -I$(SIM_DIR)/assembly/
 
+$(OBJDIR)/%.o: %.cpp | $(OBJDIR)
+	$(CXX) -c $(CXXFLAGS) $(CPPFLAGS) $< -o $@
+
+# Explicit include roots are needed for moved object output paths; these asm
+# sources include headers like linux/linux-regs.h from common/inc/internal.
+$(OBJDIR)/%.o: %.S | $(OBJDIR)
+	$(CC) -c $(ASFLAGS) -I$(SIM_DIR)/assembly -I$(SIM_DIR)/assembly/linux -I$(LINUX_SDK_DIR)/trts -I$(COMMON_DIR)/inc/internal $< -o $@
+
+$(OBJDIR)/%.o: %.c | $(OBJDIR)
+	$(CC) -c $(CFLAGS) $(CPPFLAGS) $< -o $@
+
+$(OBJDIR):
+	$(MKDIR) $@
+
 $(BUILD_DIR):
 	$(MKDIR) $@
 
 .PHONY: clean
 clean:
-	@$(RM) *.o $(LIBTRTS) $(BUILD_DIR)/$(LIBTRTS)
+	@$(RM) -r $(OBJDIR) $(LIBTRTS)
 
 .PHONY: rebuild
 rebuild:

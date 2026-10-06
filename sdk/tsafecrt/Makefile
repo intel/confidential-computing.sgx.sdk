@@ -6,6 +6,9 @@
 
 include ../../buildenv.mk
 
+# Per-variant object directory (BUILD_DIR is set per-variant in buildenv.mk)
+OBJDIR := $(BUILD_DIR)/obj/tsafecrt
+
 CFLAGS   += $(ENCLAVE_CFLAGS) -D _LIBSAFECRT_SGX_CONFIG -Werror=format-security
 CFLAGS   += -std=c99
 CXXFLAGS += $(ENCLAVE_CXXFLAGS) -Werror=format-security
@@ -21,27 +24,36 @@ ifneq ($(ARCH), x86)
 CFLAGS += -D _WIN64
 endif
 
-LIB_NAME = libsgx_tsafecrt.a
+LIB_NAME = $(BUILD_DIR)/libsgx_tsafecrt.a
 LIBC_SRCS := $(wildcard pal/src/safecrt/*.c)
 LIBCPP_SRCS := $(wildcard pal/src/*.cpp)
 
-LIB_OBJS := $(LIBC_SRCS:.c=.o)
-LIB_OBJS += $(LIBCPP_SRCS:.cpp=.o)
+# Preserve directory structure in object output
+LIB_OBJS := $(patsubst %.c,$(OBJDIR)/%.o,$(LIBC_SRCS))
+LIB_OBJS += $(patsubst %.cpp,$(OBJDIR)/%.o,$(LIBCPP_SRCS))
 LIB_OBJS := $(sort $(LIB_OBJS))
 
 
 .PHONY: all
 all: $(LIB_NAME)
 
-$(LIB_NAME): $(LIB_OBJS)
+$(LIB_NAME): $(LIB_OBJS) | $(BUILD_DIR)
 	$(AR) rcs $@ $^
 
-%.o: %.c
+$(OBJDIR)/%.o: %.c | $(OBJDIR)
+	@$(MKDIR) $(dir $@)
 	$(CC)  $(CFLAGS)   $(CPPFLAGS) -c $< -o $@
 
-%.o: %.cpp
+$(OBJDIR)/%.o: %.cpp | $(OBJDIR)
+	@$(MKDIR) $(dir $@)
 	$(CXX) $(CXXFLAGS) $(CPPFLAGS) -c $< -o $@
+
+$(OBJDIR):
+	@$(MKDIR) $@
+
+$(BUILD_DIR):
+	@$(MKDIR) $@
    
 .PHONY: clean
 clean:
-	@$(RM) $(LIB_NAME) $(LIB_OBJS)
+	@$(RM) -r $(OBJDIR) $(LIB_NAME)

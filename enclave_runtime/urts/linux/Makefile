@@ -6,6 +6,9 @@
 
 include ../../../buildenv.mk
 
+# PSW components always use build/linux (no per-variant builds)
+BUILD_DIR := $(ROOT_DIR)/build/linux
+
 ifndef DEBUG
 CXXFLAGS += -DDISABLE_TRACE
 CFLAGS += -DDISABLE_TRACE
@@ -46,7 +49,7 @@ DIR4 := $(LINUX_ENCLAVE_RUNTIME_DIR)/urts/parser/linux
 DIR5 := $(LINUX_ENCLAVE_RUNTIME_DIR)/../common/src/linux
 DIR6 := $(LINUX_ENCLAVE_RUNTIME_DIR)/../common/src
 
-LIB += -L$(COMMON_DIR)/se_wrapper
+LIB += -L$(BUILD_DIR)
 
 OBJ1 := loader.o          \
         node.o            \
@@ -89,7 +92,7 @@ URTS_OBJ     := $(OBJ3) $(OBJ1) $(OBJ2) $(OBJ4) $(OBJ5)
 vpath %.cpp $(DIR1):$(DIR2):$(DIR3):$(DIR4):$(DIR6)
 vpath %.S   $(DIR1):$(DIR5)
 
-LIBWRAPPER            := libwrapper.a
+LIBWRAPPER            := $(BUILD_DIR)/libwrapper.a
 LIBSGX_ENCLAVE_COMMON := libsgx_enclave_common.a
 LIBURTS               := libsgx_urts.so
 LIBURTS_FULL          := $(LIBURTS).$(call get_full_version,URTS_VERSION)
@@ -118,10 +121,10 @@ $(OBJ3): %.o: %.S
 	$(CC) -c $(CFLAGS) $(INC) $< -o $@
 
 $(LIBWRAPPER):
-	$(MAKE) -C $(COMMON_DIR)/se_wrapper/
+	$(MAKE) -C $(COMMON_DIR)/se_wrapper/ BUILD_DIR=$(BUILD_DIR)
 
 $(LIBSGX_ENCLAVE_COMMON):
-	$(MAKE) -C $(LINUX_ENCLAVE_RUNTIME_DIR)/enclave_common/
+	$(MAKE) -C $(LINUX_ENCLAVE_RUNTIME_DIR)/enclave_common/ BUILD_DIR=$(BUILD_DIR)
 
 .PHONY: ittnotify
 ittnotify:
@@ -137,8 +140,8 @@ clean::
 		$(BUILD_DIR)/$(LIBURTS)           \
 		$(BUILD_DIR)/$(LIBURTS_FULL)      \
 		$(BUILD_DIR)/$(LIBURTS_MAJOR)
-	$(MAKE) -C $(COMMON_DIR)/se_wrapper/                    clean
-	$(MAKE) -C $(LINUX_ENCLAVE_RUNTIME_DIR)/enclave_common/ clean
+	$(MAKE) -C $(COMMON_DIR)/se_wrapper/                    clean BUILD_DIR=$(BUILD_DIR)
+	$(MAKE) -C $(LINUX_ENCLAVE_RUNTIME_DIR)/enclave_common/ clean BUILD_DIR=$(BUILD_DIR)
 	$(MAKE) -C $(VTUNE_DIR)/sdk/src/ittnotify               clean
 
 # Last, not first: its `coverage` target would otherwise become the default

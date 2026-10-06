@@ -5,7 +5,8 @@
 # be committed.
 #
 # - build/            : out-of-source CMake build trees, one per LVI flavor
-#                       (build/linux{,LOAD,CF}/cmake). Removed by `make clean`.
+#                       (build/linux{,LOAD,CF}/cmake-trusted, plus the matching
+#                       trusted/ install tree). Removed by `make clean`.
 #
 # The single openmp_code submodule is patched in place by the patch; its stamp
 # (openmp_code/.sgx_patched) and the patch dirty the submodule working tree, not

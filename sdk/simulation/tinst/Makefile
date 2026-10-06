@@ -21,9 +21,11 @@ CPPFLAGS += -I$(COMMON_DIR)/inc/           \
 
 CXXFLAGS += $(ENCLAVE_CXXFLAGS) -Werror -fno-exceptions -fno-rtti
 
-LIBSESIMU_T := libsesimu_t.a
+OBJDIR := $(BUILD_DIR)/obj/sim_tinst
 
-OBJS := deriv.o t_instructions.o
+LIBSESIMU_T := $(OBJDIR)/libsesimu_t.a
+
+OBJS := $(addprefix $(OBJDIR)/, deriv.o t_instructions.o)
 
 .PHONY:all
 all: $(LIBSESIMU_T)
@@ -31,6 +33,12 @@ all: $(LIBSESIMU_T)
 $(LIBSESIMU_T): $(OBJS)
 	$(AR) rcs $@ $^
 
+$(OBJDIR)/%.o: %.cpp | $(OBJDIR)
+	$(CXX) -c $(CXXFLAGS) $(CPPFLAGS) $< -o $@
+
+$(OBJDIR):
+	@$(MKDIR) $@
+
 .PHONY: clean
 clean:
-	@$(RM) $(OBJS) $(LIBSESIMU_T)
+	@$(RM) *.o libsesimu_t.a $(OBJS) $(LIBSESIMU_T)

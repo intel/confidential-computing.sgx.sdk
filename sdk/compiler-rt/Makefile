@@ -6,24 +6,33 @@
 
 include ../../buildenv.mk
 
+# Per-variant object directory (BUILD_DIR is set per-variant in buildenv.mk)
+OBJDIR := $(BUILD_DIR)/obj/compiler-rt
+
 CFLAGS   += $(ENCLAVE_CFLAGS) -Werror=format-security
 CPPFLAGS += $(ADDED_INC) -Werror=format-security		\
             -I$(COMMON_DIR)/inc/tlibc/
 
 SRCS := $(wildcard *.c)
-OBJS := $(sort $(SRCS:.c=.o))
+OBJS := $(sort $(addprefix $(OBJDIR)/, $(notdir $(SRCS:.c=.o))))
 
-TARGET  := libcompiler-rt.a
+TARGET  := $(BUILD_DIR)/libcompiler-rt.a
 
 .PHONY: all
 all: $(TARGET)
 
-$(TARGET): $(OBJS)
+$(TARGET): $(OBJS) | $(BUILD_DIR)
 	$(AR) rcsD $@ $^
 
-$(OBJS): %.o: %.c
+$(OBJDIR)/%.o: %.c | $(OBJDIR)
 	$(CC) -c $(CFLAGS) $(CPPFLAGS) $< -o $@
+
+$(OBJDIR):
+	@$(MKDIR) $@
+
+$(BUILD_DIR):
+	@$(MKDIR) $@
 
 .PHONY: clean
 clean:
-	@$(RM) $(OBJS) $(TARGET)
+	@$(RM) -r $(OBJDIR) $(TARGET)

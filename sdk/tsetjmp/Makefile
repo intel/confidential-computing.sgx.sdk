@@ -31,6 +31,9 @@
 
 include ../../buildenv.mk
 
+# Per-variant object directory (BUILD_DIR is set per-variant in buildenv.mk)
+OBJDIR := $(BUILD_DIR)/obj/tsetjmp
+
 CFLAGS   += $(ENCLAVE_CFLAGS)
 ASFLAGS  := $(CFLAGS)
 CXXFLAGS += $(ENCLAVE_CXXFLAGS) -fno-exceptions -fno-rtti -Werror
@@ -46,23 +49,28 @@ CPPFLAGS += -I.                                \
 
 LIBLONGJMP_ASM_SRCS := $(wildcard *.S)
 
-LIBLONGJMP_OBJS := $(sort $(LIBLONGJMP_ASM_SRCS:.S=.o))
+LIBLONGJMP_OBJS := $(sort $(addprefix $(OBJDIR)/, $(notdir $(LIBLONGJMP_ASM_SRCS:.S=.o))))
 
-LIBLONGJMP_NAME    := libsgx_tsetjmp.a
+LIBLONGJMP_NAME    := $(BUILD_DIR)/libsgx_tsetjmp.a
 
 .PHONY: all
 all: $(LIBLONGJMP_NAME)
 
-$(LIBLONGJMP_NAME): $(LIBLONGJMP_OBJS)
+$(LIBLONGJMP_NAME): $(LIBLONGJMP_OBJS) | $(BUILD_DIR)
 	$(AR) rcs $@ $^
 
-%.o: %.S
+$(OBJDIR)/%.o: %.S | $(OBJDIR)
 	$(CC)  $(ASFLAGS)  $(CPPFLAGS) -c $< -o $@
 
+$(OBJDIR):
+	@$(MKDIR) $@
+
+$(BUILD_DIR):
+	@$(MKDIR) $@
 
 .PHONY: clean
 clean:
-	@$(RM) $(LIBLONGJMP_NAME) $(LIBLONGJMP_OBJS)
+	@$(RM) -r $(OBJDIR) $(LIBLONGJMP_NAME)
 
 
 .PHONY: rebuild

@@ -16,17 +16,8 @@ TVL_INC  += $(COMMON_INCLUDE)
 TVL_LIB  := sgx_dcap_tvl
 TVL_NAME := lib$(TVL_LIB).a
 
-# Use per-variant build directories (pioneer pattern for future SDK-wide refactor)
-# This enables incremental builds and avoids the clean-rebuild cycle of the legacy SDK pattern.
-ifeq ($(MITIGATION-CVE-2020-0551), LOAD)
-	BUILD_DIR := $(ROOT_DIR)/build/linuxLOAD
-else ifeq ($(MITIGATION-CVE-2020-0551), CF)
-	BUILD_DIR := $(ROOT_DIR)/build/linuxCF
-else
-	BUILD_DIR := $(ROOT_DIR)/build/linux
-endif
-
 # Per-module object directory for proper incremental builds
+# (BUILD_DIR is set per-variant in buildenv.mk)
 OBJDIR := $(BUILD_DIR)/obj/tvl
 TVL_OBJS_FULL := $(addprefix $(OBJDIR)/, $(TVL_OBJS))
 

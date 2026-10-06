@@ -226,7 +226,29 @@ else
     $(error Aborting)
 endif
 
-BUILD_DIR := $(ROOT_DIR)/build/linux
+# Use per-variant build directories for CVE-2020-0551 mitigations
+ifeq ($(MITIGATION-CVE-2020-0551), LOAD)
+	BUILD_DIR := $(ROOT_DIR)/build/linuxLOAD
+else ifeq ($(MITIGATION-CVE-2020-0551), CF)
+	BUILD_DIR := $(ROOT_DIR)/build/linuxCF
+else
+	BUILD_DIR := $(ROOT_DIR)/build/linux
+endif
+
+# Short, always-distinct per-variant tag (linux / linuxLOAD / linuxCF) used to
+# key intermediate build trees of components that compile out-of-line (e.g. the
+# external CMake/object dirs). Keeping each variant's objects in their own tree
+# is what lets the LOAD/CF/default passes be rebuilt without a clean in between.
+BUILD_VARIANT := $(notdir $(BUILD_DIR))
+
+# Every tag the branch above can produce. Components whose output root holds one
+# subtree per variant clean by naming these, rather than removing the root, so a
+# mistyped root cannot take an unrelated directory with it. The check keeps the
+# list honest: adding a flavor above without extending it fails the build here.
+SGX_BUILD_VARIANTS := linux linuxLOAD linuxCF
+ifeq ($(filter $(BUILD_VARIANT),$(SGX_BUILD_VARIANTS)),)
+  $(error SGX_BUILD_VARIANTS does not list '$(BUILD_VARIANT)' - add it)
+endif
 
 ifeq "$(findstring __INTEL_COMPILER, $(shell $(CC) -E -dM -xc /dev/null))" "__INTEL_COMPILER"
   ifeq ($(shell test -f /usr/bin/dpkg; echo $$?), 0)

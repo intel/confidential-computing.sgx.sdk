@@ -8,31 +8,42 @@ include ../../buildenv.mk
 
 CXXFLAGS += $(ENCLAVE_CXXFLAGS) -Werror -fno-exceptions -fno-rtti
 
+# Per-variant object directory (BUILD_DIR is set per-variant in buildenv.mk)
+OBJDIR := $(BUILD_DIR)/obj/tlibthread
+
 CPPFLAGS := -I$(COMMON_DIR)/inc/internal \
             -I$(COMMON_DIR)/inc          \
             -I$(COMMON_DIR)/inc/tlibc    \
             -I$(COMMON_DIR)/../sdk/trts
 
-OBJ := sethread_mutex.o \
-       sethread_spinlock.o \
-       sethread_rwlock.o \
-       sethread_cond.o \
-       sethread_utils.o
+OBJ_NAMES := sethread_mutex.o \
+             sethread_spinlock.o \
+             sethread_rwlock.o \
+             sethread_cond.o \
+             sethread_utils.o
 
-LIBTLIBTHREAD := libtlibthread.a
+OBJ := $(addprefix $(OBJDIR)/, $(OBJ_NAMES))
+
+LIBTLIBTHREAD := $(BUILD_DIR)/libtlibthread.a
 
 .PHONY:all
 all: $(LIBTLIBTHREAD)
 
-$(LIBTLIBTHREAD): $(OBJ)
+$(LIBTLIBTHREAD): $(OBJ) | $(BUILD_DIR)
 	$(AR) rcs $@ $^
 
-$(OBJ): %.o: %.cpp
+$(OBJDIR)/%.o: %.cpp | $(OBJDIR)
 	$(CXX) -c $(CXXFLAGS) $(CPPFLAGS) $< -o $@
+
+$(OBJDIR):
+	@$(MKDIR) $@
+
+$(BUILD_DIR):
+	@$(MKDIR) $@
 
 .PHONY: clean
 clean:
-	@$(RM) *.o *.a
+	@$(RM) -r $(OBJDIR) $(LIBTLIBTHREAD)
 
 .PHONY: rebuild
 rebuild: 

@@ -32,6 +32,8 @@
 TOP_DIR  = ../../..
 include $(TOP_DIR)/buildenv.mk
 
+OBJDIR := $(BUILD_DIR)/obj/tprotected_fs
+
 INCLUDE += -I. \
            -I$(COMMON_DIR)/inc/tlibc    \
            -I$(COMMON_DIR)/inc/internal \
@@ -43,18 +45,23 @@ CXXFLAGS += $(ENCLAVE_CXXFLAGS) -U__STRICT_ANSI__ -Werror
 #CXXFLAGS += -Wno-unused-local-typedefs -Wno-shadow -Wno-missing-field-initializers -Wno-unused-parameter
 
 SRC := $(wildcard *.cpp)
-OBJ := $(sort $(SRC:.cpp=.o))
+OBJ := $(addprefix $(OBJDIR)/, $(sort $(SRC:.cpp=.o)))
 
 EDGER8R_DIR = $(LINUX_SDK_DIR)/edger8r/linux
 EDGER8R = $(EDGER8R_DIR)/_build/Edger8r.native
 
-LIBNAME := libsgx_tprotected_fs.a
+LIBNAME := $(BUILD_DIR)/libsgx_tprotected_fs.a
+
+$(OBJDIR):
+	@$(MKDIR) $@
+
+$(BUILD_DIR):
+	@$(MKDIR) $@
 
 .PHONY: all
-all: $(LIBNAME) | $(BUILD_DIR)
-	@$(CP) $< $|
+all: $(LIBNAME)
 
-$(LIBNAME): $(OBJ)
+$(LIBNAME): $(OBJ) | $(BUILD_DIR)
 	$(AR) rcsD $@ $(OBJ)
 	
 sgx_tprotected_fs_t.h: $(EDGER8R)
@@ -63,16 +70,13 @@ sgx_tprotected_fs_t.h: $(EDGER8R)
 $(EDGER8R):
 	$(MAKE) -C $(EDGER8R_DIR)
 
-$(OBJ): %.o :%.cpp sgx_tprotected_fs_t.h
+$(OBJDIR)/%.o: %.cpp sgx_tprotected_fs_t.h | $(OBJDIR)
 	$(CXX) $(CXXFLAGS) $(INCLUDE)  -c $< -o $@
-
-$(BUILD_DIR):
-	@$(MKDIR) $(BUILD_DIR)
 
 .PHONY: clean
 clean:
-	@$(RM) $(OBJ)
-	@$(RM) $(LIBNAME) $(BUILD_DIR)/$(LIBNAME)
+	@$(RM) -r $(OBJDIR)
+	@$(RM) $(LIBNAME)
 	@$(RM) sgx_tprotected_fs_t.*
 	$(MAKE) -C $(EDGER8R_DIR) clean
 .PHONY: rebuild

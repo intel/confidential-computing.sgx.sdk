@@ -38,6 +38,8 @@ DIR4 := $(LINUX_ENCLAVE_RUNTIME_DIR)/urts/linux
 DIR5 := $(LINUX_ENCLAVE_RUNTIME_DIR)/urts/parser
 DIR6 := $(LINUX_ENCLAVE_RUNTIME_DIR)/urts/parser/linux
 
+OBJDIR := $(BUILD_DIR)/obj/sign_tool
+
 OBJ1 := manage_metadata.o      \
         enclave_creator_sign.o \
         sign_tool.o            \
@@ -52,15 +54,14 @@ OBJ4 := loader.o     \
         se_detect.o  \
         shared_object_parser.o
 
-CPP_OBJS := $(OBJ1) $(OBJ2) $(OBJ3) $(OBJ4)
-C_OBJS   := se_trace.o se_map.o
+CPP_OBJS := $(addprefix $(OBJDIR)/, $(OBJ1) $(OBJ2) $(OBJ3) $(OBJ4))
+C_OBJS   := $(addprefix $(OBJDIR)/, se_trace.o se_map.o)
 OBJS     := $(CPP_OBJS) $(C_OBJS)
 
 vpath %.cpp $(DIR1):$(DIR2):$(DIR3):$(DIR4):$(DIR5):$(DIR6)
 
 .PHONY: all
-all: sgx_sign | $(BUILD_DIR)
-	@$(CP) $< $|
+all: $(BUILD_DIR)/sgx_sign
 
 .PHONY: unittests test
 unittests:
@@ -69,25 +70,25 @@ unittests:
 test:
 	+$(MAKE) -C test test
 
-$(BUILD_DIR):
+$(BUILD_DIR) $(OBJDIR):
 	@$(MKDIR) $@
 
-sgx_sign: PRIVATE_LDLIBS  := -lpthread -lenclaveparser $(CRYPTO_LIB) -ldl
-sgx_sign: PRIVATE_LDFLAGS := -L$(LINUX_ENCLAVE_RUNTIME_DIR)/urts/parser $(LDFLAGS)
+$(BUILD_DIR)/sgx_sign: PRIVATE_LDLIBS  := -lpthread -lenclaveparser $(CRYPTO_LIB) -ldl
+$(BUILD_DIR)/sgx_sign: PRIVATE_LDFLAGS := -L$(LINUX_ENCLAVE_RUNTIME_DIR)/urts/parser $(LDFLAGS)
 
-sgx_sign: $(OBJS) enclaveparser
+$(BUILD_DIR)/sgx_sign: $(OBJS) enclaveparser | $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) $(OBJS) $(PRIVATE_LDFLAGS) $(PRIVATE_LDLIBS) -o $@
 
-$(CPP_OBJS): %.o: %.cpp
+$(CPP_OBJS): $(OBJDIR)/%.o: %.cpp | $(OBJDIR)
 	$(CXX) $(CXXFLAGS) $(INC) -c $< -o $@
 
-$(C_OBJS):   %.o: $(DIR2)%.c
+$(C_OBJS):   $(OBJDIR)/%.o: $(DIR2)%.c | $(OBJDIR)
 	$(CC) $(CFLAGS) $(INC) -c $< -o $@
 
 .PHONY: clean
 clean:
 	+$(MAKE) -C test clean
-	$(RM) *~ *.o sgx_sign $(BUILD_DIR)/sgx_sign
+	$(RM) *~ *.o sgx_sign $(OBJS) $(BUILD_DIR)/sgx_sign
 	$(MAKE) -C $(LINUX_ENCLAVE_RUNTIME_DIR)/urts/parser/ clean
 
 .PHONY: enclaveparser

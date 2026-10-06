@@ -6,6 +6,9 @@
 
 include ../../buildenv.mk
 
+# PSW components always use build/linux (no per-variant builds)
+BUILD_DIR := $(ROOT_DIR)/build/linux
+
 ECL_VER:= $(shell awk '$$2 ~ /ENCLAVE_COMMON_VERSION/ { print substr($$3, 2, length($$3) - 2); }' $(COMMON_DIR)/inc/internal/se_version.h)
 
 ifndef DEBUG
@@ -34,14 +37,14 @@ LDFLAGS += $(COMMON_LDFLAGS) -Wl,--version-script=sgx_enclave_common.lds -Wl,--g
 DIR1 := $(LINUX_ENCLAVE_RUNTIME_DIR)/enclave_common
 DIR2 := $(LINUX_ENCLAVE_RUNTIME_DIR)/urts/linux
 
-LIB += -L$(COMMON_DIR)/se_wrapper
+LIB += -L$(BUILD_DIR)
 
 OBJ := sgx_enclave_common.o edmm_utility.o
 
 
 vpath %.cpp $(DIR1):$(DIR2)
 
-LIBWRAPPER                   := libwrapper.a
+LIBWRAPPER                   := $(BUILD_DIR)/libwrapper.a
 LIBSGX_ENCLAVE_COMMON        := libsgx_enclave_common.so
 LIBSGX_ENCLAVE_COMMON_FULL   := $(LIBSGX_ENCLAVE_COMMON).$(call get_full_version,ENCLAVE_COMMON_VERSION)
 LIBSGX_ENCLAVE_COMMON_MAJOR  := $(LIBSGX_ENCLAVE_COMMON).$(call get_major_version,ENCLAVE_COMMON_VERSION)
@@ -58,14 +61,14 @@ $(LIBSGX_ENCLAVE_COMMON): $(OBJ) $(LIBWRAPPER)
 	$(CXX) $(CXXFLAGS) -shared -Wl,-soname=$(LIBSGX_ENCLAVE_COMMON_MAJOR) $(LIB) -o $@ $(OBJ) $(LDFLAGS)
 
 $(LIBSGX_ENCLAVE_COMMON_STATIC): $(OBJ) $(LIBWRAPPER)
-	$(CP) $(COMMON_DIR)/se_wrapper/libwrapper.a $@
+	$(CP) $(LIBWRAPPER) $@
 	$(AR) rcs $@ $(OBJ)
 
 $(OBJ): %.o: %.cpp
 	$(CXX) -c $(CXXFLAGS) $(INC) $< -o $@
 
 $(LIBWRAPPER):
-	$(MAKE) -C $(COMMON_DIR)/se_wrapper/
+	$(MAKE) -C $(COMMON_DIR)/se_wrapper/ BUILD_DIR=$(BUILD_DIR)
 
 $(BUILD_DIR):
 	@$(MKDIR) $@
@@ -77,4 +80,4 @@ clean::
 		$(BUILD_DIR)/$(LIBSGX_ENCLAVE_COMMON_MAJOR)                 \
 		$(BUILD_DIR)/$(LIBSGX_ENCLAVE_COMMON)                       \
 		$(BUILD_DIR)/$(LIBSGX_ENCLAVE_COMMON_STATIC)
-	$(MAKE) -C $(COMMON_DIR)/se_wrapper/                   clean
+	$(MAKE) -C $(COMMON_DIR)/se_wrapper/                   clean BUILD_DIR=$(BUILD_DIR)

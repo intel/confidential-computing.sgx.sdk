@@ -45,29 +45,30 @@ IPPLIB_DIR = $(SGX_IPP_DIR)/lib/linux/intel64/no_mitigation
 LDFLAGS := -Bdynamic -L$(IPPLIB_DIR) $(LD_IPP) 
 LDFLAGS += $(COMMON_LDFLAGS) -Wl,--version-script,sample_libcrypto.lds -Wl,--gc-sections
 
-OBJS := sample_libcrypto.o
+OBJDIR := $(BUILD_DIR)/obj/sample_libcrypto
+
+OBJS := $(OBJDIR)/sample_libcrypto.o
 
 IPPDISP_DIR := $(LINUX_SDK_DIR)/tlibcrypto/ipp/ipp_disp/intel64
 C_SRC := $(wildcard $(IPPDISP_DIR)/*.c)
-C_OBJS  := $(patsubst $(IPPDISP_DIR)/%.c, %.o, $(C_SRC))
+C_OBJS  := $(patsubst $(IPPDISP_DIR)/%.c, $(OBJDIR)/%.o, $(C_SRC))
 C_OBJS  := $(sort $(C_OBJS))
 
 LIBSAMPLECRYPTO := libsample_libcrypto.so
 
-$(BUILD_DIR):
+$(BUILD_DIR) $(OBJDIR):
 	@$(MKDIR) $@
 
 .PHONY: all
-all: $(LIBSAMPLECRYPTO) | $(BUILD_DIR)
-	@$(CP) $< $|
+all: $(BUILD_DIR)/$(LIBSAMPLECRYPTO)
 
-$(LIBSAMPLECRYPTO): $(OBJS) $(C_OBJS)
+$(BUILD_DIR)/$(LIBSAMPLECRYPTO): $(OBJS) $(C_OBJS) | $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) -shared -Wl,-soname,$(LIBSAMPLECRYPTO) $^ -o $@ $(LDFLAGS)	
 
-$(C_OBJS): %.o: $(IPPDISP_DIR)/%.c
+$(C_OBJS): $(OBJDIR)/%.o: $(IPPDISP_DIR)/%.c | $(OBJDIR)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-$(OBJS): %.o: %.cpp
+$(OBJS): $(OBJDIR)/%.o: %.cpp | $(OBJDIR)
 	$(CXX) $(CXXFLAGS) $(CPPFLAGS) -c $< -o $@
 
 .PHONY: clean

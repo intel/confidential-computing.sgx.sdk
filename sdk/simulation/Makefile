@@ -54,3 +54,7 @@ $(DIRS):
 	$(MAKE) -C $@ $(TARGET)
 
 urtssim: uae_service_sim/linux uinst tinst driver_api
+
+# Both build common/se_wrapper through their own recursive make, and a cold -j run
+# would otherwise let two `ar rcs` hit $(BUILD_DIR)/libwrapper.a at once.
+SEConfigureCPUSVN/linux: urtssim

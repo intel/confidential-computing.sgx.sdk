@@ -31,6 +31,11 @@
 
 include ../../../buildenv.mk
 
+# Standalone-safe default; the parent (sdk/trts/Makefile) passes OBJDIR on the
+# command line, which overrides this. Plain `=` so a stray OBJDIR in the
+# environment cannot redirect what `clean` removes.
+OBJDIR = $(BUILD_DIR)/obj/trts
+
 CFLAGS += -Werror $(ENCLAVE_CFLAGS)          \
           -I$(LINUX_SDK_DIR)/trts            \
           -I$(COMMON_DIR)/inc                \
@@ -58,56 +63,83 @@ endif
 LDCFLAGS  := -shared -nostdlib -nodefaultlibs -nostartfiles
 
 OSSL_FIPS_SRC := ossl_fips.c
-OSSL_FIPS_OBJ := $(OSSL_FIPS_SRC:.c=.o)
+OSSL_FIPS_OBJ := $(OBJDIR)/$(OSSL_FIPS_SRC:.c=.o)
 
-CPP_SRCS  := $(filter-out ../trts_emm_sim.cpp, $(wildcard ../*.cpp))
-C_SRCS    := $(wildcard *.c) $(wildcard ../*.c)
-C_SRCS    := $(filter-out $(OSSL_FIPS_SRC), $(C_SRCS))
+# Sources this directory owns. Everything else in ../ belongs to the parent
+# Makefile, which compiles it into the same $(OBJDIR) with an extra objcopy pass;
+# those objects arrive via $(TRTS_OBJS) and are archived here, never rebuilt --
+# rebuilding them with the generic rules below would silently drop that pass.
+# trts_aex.cpp and ema_rt.c are the ../ sources the parent does not build: they
+# need this directory's enclave CFLAGS/TCFLAGS, so they are named explicitly
+# below rather than reached through a wildcard.
+CPP_SRCS  := ../trts_aex.cpp
+C_SRCS    := ../ema_rt.c $(filter-out $(OSSL_FIPS_SRC), $(wildcard *.c))
 ASM_SRCS  := $(wildcard *.S) \
              $(COMMON_DIR)/src/linux/xsave_gnu.S
-OBJS      := $(CPP_SRCS:.cpp=.o)
-OBJS      += $(C_SRCS:.c=.o)
-OBJS      += $(ASM_SRCS:.S=.o)
-OBJS      := $(sort $(OBJS))
 
-LIBTRTS = libsgx_trts.a
+LOCAL_OBJS := $(patsubst %.cpp,$(OBJDIR)/%.o,$(notdir $(CPP_SRCS)))
+LOCAL_OBJS += $(patsubst %.c,$(OBJDIR)/%.o,$(notdir $(C_SRCS)))
+LOCAL_OBJS += $(patsubst %.S,$(OBJDIR)/%.o,$(notdir $(ASM_SRCS)))
+
+# $(error) is parse-time, so it must not fire for goals that never consume the
+# list -- `clean` has to keep working standalone, for partial-build recovery.
+# No goal means the default one, `all`, which does consume it.
+TRTS_OBJS_CONSUMERS := $(if $(MAKECMDGOALS),$(filter-out clean,$(MAKECMDGOALS)),all)
+ifeq ($(strip $(TRTS_OBJS)),)
+ifneq ($(strip $(TRTS_OBJS_CONSUMERS)),)
+$(error TRTS_OBJS is empty -- build via 'make -C $(LINUX_SDK_DIR)/trts', which owns the ../ objects this archive needs)
+endif
+endif
+
+OBJS := $(sort $(TRTS_OBJS) $(LOCAL_OBJS))
+
+# No `vpath %.cpp/%.c ..`: without it the generic rules cannot reach a parent
+# source even by accident.
+vpath %.S $(COMMON_DIR)/src/linux
+
+LIBTRTS = $(BUILD_DIR)/libsgx_trts.a
 LIBSGX_MM_PATH = $(LINUX_EXTERNAL_DIR)/sgx-emm
-LIBSGX_MM = libsgx_mm.a
-LIBOSSLFIPS = libsgx_ossl_fips.a
+# Pull the mm archive from the matching variant build tree.
+LIBSGX_MM = $(LIBSGX_MM_PATH)/build_$(BUILD_VARIANT)/libsgx_mm.a
+LIBOSSLFIPS = $(BUILD_DIR)/libsgx_ossl_fips.a
 
 .PHONY: all
-all: $(LIBTRTS) $(LIBOSSLFIPS) | $(BUILD_DIR)
-	$(CP) $(LIBTRTS) $(LIBOSSLFIPS) $|
+all: $(LIBTRTS) $(LIBOSSLFIPS)
 
 $(LIBSGX_MM):
 	$(MAKE) -C $(LIBSGX_MM_PATH)
 
-$(LIBTRTS): $(OBJS) $(LIBSGX_MM)
+$(LIBTRTS): $(OBJS) $(LIBSGX_MM) | $(BUILD_DIR)
 	$(AR) rsD $@ $(OBJS) 
 	$(MKDIR) $(BUILD_DIR)/.libsgx_mm
-	$(RM) $(BUILD_DIR)/.libsgx_mm/* && cd $(BUILD_DIR)/.libsgx_mm && $(AR) x $(LIBSGX_MM_PATH)/libsgx_mm.a
+	$(RM) $(BUILD_DIR)/.libsgx_mm/* && cd $(BUILD_DIR)/.libsgx_mm && $(AR) x $(LIBSGX_MM)
 	$(AR) rsD $@ $(BUILD_DIR)/.libsgx_mm/*.o
 	@$(RM) -rf $(BUILD_DIR)/.libsgx_mm
 
-$(LIBOSSLFIPS): $(OSSL_FIPS_OBJ)
+$(LIBOSSLFIPS): $(OSSL_FIPS_OBJ) | $(BUILD_DIR)
 	$(AR) rsD $@ $(OSSL_FIPS_OBJ)
 
-%.o: %.S
-	echo $(ASM_SRCS)
+$(OBJDIR)/%.o: %.c | $(OBJDIR)
 	$(CC) $(CFLAGS) $(TCFLAGS) -c $< -o $@
 
-%.o: %.c
-	$(CC) $(CFLAGS) $(TCFLAGS) -c $< -o $@
-
-%.o: %.cpp
+$(OBJDIR)/trts_aex.o: ../trts_aex.cpp | $(OBJDIR)
 	$(CXX) $(CXXFLAGS) $(TCFLAGS) -c $< -o $@
+
+$(OBJDIR)/ema_rt.o: ../ema_rt.c | $(OBJDIR)
+	$(CC) $(CFLAGS) $(TCFLAGS) -c $< -o $@
+
+$(OBJDIR)/%.o: %.S | $(OBJDIR)
+	$(CC) $(CFLAGS) $(TCFLAGS) -c $< -o $@
+
+$(OBJDIR):
+	@$(MKDIR) $@
 
 $(BUILD_DIR):
 	@$(MKDIR) $@
 
 .PHONY: clean
 clean:
-	@$(RM) $(OBJS) $(OSSL_FIPS_OBJ) $(LIBTRTS) $(BUILD_DIR)/$(LIBTRTS) $(BUILD_DIR)/$(LIBOSSLFIPS)
+	@$(RM) -r $(OBJDIR) $(LIBTRTS) $(LIBOSSLFIPS)
 	@$(MAKE) -C $(LIBSGX_MM_PATH) clean
 
 .PHONY: rebuild

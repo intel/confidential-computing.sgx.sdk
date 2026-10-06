@@ -2,11 +2,39 @@
 
 srcdir=`dirname $0`
 [ -z "$srcdir" ] && srcdir=.
+# Resolve an absolute path to the source tree so this script supports
+# out-of-tree (VPATH) builds: it may be invoked from a separate per-variant
+# build directory (e.g. ../gperftools-2.7/autogen.sh from build_linuxLOAD).
+# Source-tree preparation (autoreconf, configure patching) happens in
+# $srcdir, while configure/build/config.h patching happen in the current
+# (build) directory.
+srcdir=`cd "$srcdir" && pwd`
+
+# The source tree is shared by every variant, so preparing it concurrently would
+# corrupt it. flock is the guard; without it we still build, just unserialised.
+if command -v flock >/dev/null 2>&1; then
+  exec 9>"$srcdir/.sgx-autogen.lock"
+  flock 9
+  unlock_srcdir() { flock -u 9; }
+else
+  echo "WARNING: 'flock' not found; preparing the shared source tree without a lock."
+  echo "         Install util-linux, or build one mitigation variant at a time."
+  unlock_srcdir() { :; }
+fi
 
 ORIGDIR=`pwd`
-cd $srcdir
 
-autoreconf -i
+# autoreconf regenerates configure from configure.ac; it must run in the
+# source tree and is variant-independent (safe to repeat across variants).
+( cd "$srcdir" && autoreconf -i )
+
+# A previous in-tree build leaves config.status/Makefile/src/config.h in the
+# source tree. An out-of-tree (VPATH) configure rejects that with "source
+# directory already configured; run make distclean there first", so remove just
+# those configure outputs before configuring into the build directory. (A full
+# `make distclean` is intentionally avoided: it would also delete configure-
+# generated files that are checked in, e.g. src/windows/gperftools/tcmalloc.h.)
+rm -f "$srcdir/config.status" "$srcdir/Makefile" "$srcdir/src/config.h"
 
 if [ "$1" = "DEBUG" ] 
 then
@@ -37,15 +65,18 @@ export CPPFLAGS
 #      __asm__("jmp *%rax\n\t");
 #  }
 #  #pragma GCC pop_options 
-line=`grep -n "__x86_return_thunk()" ./configure | cut -d: -f 1`
+line=`grep -n "__x86_return_thunk()" "$srcdir/configure" | cut -d: -f 1`
 if [ -n "$line" ]; then
   echo "__x86_return_thunk() already exist..."
 else
-  line_end=`grep -n "\"checking whether the C compiler works... \"" ./configure | cut -d: -f 1`
+  line_end=`grep -n "\"checking whether the C compiler works... \"" "$srcdir/configure" | cut -d: -f 1`
   line_start=`expr $line_end - 30`  #Search an scope
-  sed -i "${line_start},${line_end} s/^_ACEOF/#pragma GCC push_options\r\n#pragma GCC optimize (\"-fomit-frame-pointer\")\r\nvoid __x86_return_thunk(){__asm__(\"ret\\\n\\\t\");}\r\nvoid __x86_indirect_thunk_rax(){__asm__(\"jmp \*%rax\\\n\\\t\");}\r\n#pragma GCC pop_options\r\n_ACEOF/" ./configure
+  sed -i "${line_start},${line_end} s/^_ACEOF/#pragma GCC push_options\r\n#pragma GCC optimize (\"-fomit-frame-pointer\")\r\nvoid __x86_return_thunk(){__asm__(\"ret\\\n\\\t\");}\r\nvoid __x86_indirect_thunk_rax(){__asm__(\"jmp \*%rax\\\n\\\t\");}\r\n#pragma GCC pop_options\r\n_ACEOF/" "$srcdir/configure"
 fi
 
+# Lock stays held through configure: it reads the shared $srcdir autotools output
+# (configure, Makefile.in, aclocal.m4) that another variant's autoreconf would
+# regenerate underneath it.
 $srcdir/configure $HOST_OPT --enable-shared=no \
    --with-pic \
    --disable-cpu-profiler \
@@ -53,6 +84,8 @@ $srcdir/configure $HOST_OPT --enable-shared=no \
    --disable-heap-checker \
    --disable-debugalloc \
    --enable-minimal
+
+unlock_srcdir
 
 #must remove this attribute define in generated config.h, or can't debug tcmalloc with sgx-gdb
 if [ "$1" = "DEBUG" ]

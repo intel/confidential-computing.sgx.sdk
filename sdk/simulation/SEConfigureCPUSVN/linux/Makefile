@@ -39,13 +39,18 @@ CPPFLAGS := -I$(COMMON_DIR)/inc           \
             -I$(SIM_DIR)/urtssim          \
             -I$(SIM_DIR)/tinst
 
+OBJDIR := $(BUILD_DIR)/obj/sgx_config_cpusvn
+
 SRCS := $(wildcard ./*.cpp)
 SRCS += $(SIM_DIR)/urtssim/cpusvn_util.cpp
 
-OBJS := $(sort $(SRCS:.cpp=.o))
+# notdir: cpusvn_util.cpp lives in a sibling component's tree
+OBJS := $(sort $(addprefix $(OBJDIR)/, $(notdir $(SRCS:.cpp=.o))))
+vpath %.cpp . $(SIM_DIR)/urtssim
 
 WRAPPER_LIB_DIR := $(COMMON_DIR)/se_wrapper
-LDFLAGS := -L$(WRAPPER_LIB_DIR)
+WRAPPER_LIB := $(BUILD_DIR)/libwrapper.a
+LDFLAGS := -L$(BUILD_DIR)
 CXXFLAGS += -fpie $(CET_FLAGS)
 LDFLAGS += -pie $(COMMON_LDFLAGS)
 LDLIBS  := -lwrapper
@@ -53,19 +58,18 @@ LDLIBS  := -lwrapper
 TARGET := sgx_config_cpusvn
 
 .PHONY: all
-all: $(TARGET) | $(BUILD_DIR)
-	@$(CP) $< $|
+all: $(BUILD_DIR)/$(TARGET)
 
-$(TARGET): $(OBJS) $(LDLIBS)
-	$(CXX) $(CXXFLAGS) -o $@ $^ $(LDFLAGS) $(LDLIBS)
+$(BUILD_DIR)/$(TARGET): $(OBJS) $(WRAPPER_LIB) | $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) -o $@ $(OBJS) $(LDFLAGS) $(LDLIBS)
 
-$(OBJS): %.o: %.cpp
+$(OBJDIR)/%.o: %.cpp | $(OBJDIR)
 	$(CXX) $(CXXFLAGS) $(CPPFLAGS) -c $< -o $@
 
-$(LDLIBS):
+$(WRAPPER_LIB):
 	$(MAKE) -C $(WRAPPER_LIB_DIR)
 
-$(BUILD_DIR):
+$(BUILD_DIR) $(OBJDIR):
 	@$(MKDIR) $@
 
 .PHONY: clean

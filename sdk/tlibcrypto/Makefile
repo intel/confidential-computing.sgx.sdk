@@ -31,6 +31,8 @@
 
 include ../../buildenv.mk
 
+OBJDIR := $(BUILD_DIR)/obj/tlibcrypto
+
 CPPFLAGS := -I$(COMMON_DIR)/inc/internal \
             -I$(COMMON_DIR)/inc          \
             -I$(COMMON_DIR)/inc/tlibc    \
@@ -40,7 +42,8 @@ CXXFLAGS += $(ENCLAVE_CXXFLAGS) -fno-exceptions -fno-rtti -Werror
 
 SGX_COMMON_CFLAGS += -DIPPCP_PREVIEW_ALL
 
-SHARED_OBJ = tcrypto_version.o sgx_common_init_ipp.o
+SHARED_OBJ_SRCS = tcrypto_version.cpp sgx_common_init_ipp.cpp
+SHARED_OBJ = $(addprefix $(OBJDIR)/, $(SHARED_OBJ_SRCS:.cpp=.o))
 
 ifeq ($(USE_CRYPTO_LIB), 0)
 # Build SGXSSL based sgx_tcrypto library
@@ -68,6 +71,7 @@ else
 endif
 
 PREPARE_SGXSSL := $(LINUX_EXTERNAL_DIR)/sgxssl/prepare_sgxssl.sh
+.PHONY: PREPARE_SGX_SSL
 PREPARE_SGX_SSL:
 	chmod 755 $(PREPARE_SGXSSL)
 	test -f $(OPENSSL_LIBRARY_PATH)/lib$(SGXSSL_Library_Name).a || MITIGATION=$(MITIGATION-CVE-2020-0551) $(PREPARE_SGXSSL)
@@ -89,62 +93,68 @@ LIB_NAME := libsgx_tcrypto_ipp.a
 endif #($(USE_CRYPTO_LIB), 0)
 
 C_Files := $(wildcard ipp/ipp_disp/intel64/*.c)
-C_OBJS  := $(C_Files:.c=.o)
+C_OBJS  := $(addprefix $(OBJDIR)/, $(notdir $(C_Files:.c=.o)))
 C_OBJS  := $(sort $(C_OBJS))
 
 Cpp_Files := $(wildcard $(SRCDIR)/*.cpp)
-OBJ := $(Cpp_Files:.cpp=.o)
+OBJ := $(addprefix $(OBJDIR)/, $(notdir $(Cpp_Files:.cpp=.o)))
 OBJ := $(sort $(OBJ))
 
-DISP_LIB_NAME := libsgx_disp.a
+vpath %.c ipp/ipp_disp/intel64
+# Search $(SRCDIR) first: many .cpp basenames exist in both ipp/ and sgxssl/,
+# so the selected crypto variant's sources must take precedence over the other.
+vpath %.cpp $(SRCDIR) ipp sgxssl
 
-LIB_NAME := $(addprefix $(SRCDIR)/, $(LIB_NAME))
-TARGET := libsgx_tcrypto.a
+DISP_LIB_NAME := $(BUILD_DIR)/libsgx_disp.a
+
+LIB_NAME := $(addprefix $(BUILD_DIR)/, $(notdir $(LIB_NAME)))
+TARGET := $(BUILD_DIR)/libsgx_tcrypto.a
+
+$(OBJDIR):
+	@$(MKDIR) $@
+
+$(BUILD_DIR):
+	@$(MKDIR) $@
 
 ifeq ($(USE_CRYPTO_LIB), 0)
 
-$(TARGET): PREPARE_SGX_SSL
-	$(MAKE) $(OBJ) 
-	$(MAKE) $(SHARED_OBJ)
+$(TARGET): PREPARE_SGX_SSL $(OBJ) $(SHARED_OBJ) | $(BUILD_DIR)
 	$(MKDIR) $(BUILD_DIR)/.libs
 	$(RM) $(BUILD_DIR)/.libs/*
 	cd $(BUILD_DIR)/.libs && \
 	$(AR) x $(OPENSSL_LIBRARY_PATH)/lib$(OpenSSL_Crypto_Library_Name).a && \
-	$(AR) x $(OPENSSL_LIBRARY_PATH)/lib$(SGXSSL_Library_Name).a 
+	$(AR) x $(OPENSSL_LIBRARY_PATH)/lib$(SGXSSL_Library_Name).a
 	$(AR) rsD $(LIB_NAME) $(OBJ) $(SHARED_OBJ) $(BUILD_DIR)/.libs/*.o
 	$(CP) $(LIB_NAME) $@
-	$(RM) -r $(BUILD_DIR)/.libs 
+	$(RM) -r $(BUILD_DIR)/.libs
 else
 
-$(TARGET): $(OBJ) $(SHARED_OBJ) $(C_OBJS)
+$(TARGET): $(OBJ) $(SHARED_OBJ) $(C_OBJS) | $(BUILD_DIR)
 	$(CP) $(IPP_LIBS_DIR)/libippcp.a $(LIB_NAME)
 	$(AR) rsD $(LIB_NAME) $(OBJ) $(SHARED_OBJ) $(C_OBJS)
 	$(CP) $(LIB_NAME) $@
 
 # SHA1 is already deprecated, remove -Werror
-ipp/sgx_sha1.o: ipp/sgx_sha1.cpp
+$(OBJDIR)/sgx_sha1.o: ipp/sgx_sha1.cpp | $(OBJDIR)
 	$(CXX) -c $(filter-out -Werror,$(CXXFLAGS))  $(CPPFLAGS) $< -o $@
 endif #($(USE_CRYPTO_LIB), 0)
 
-$(DISP_LIB_NAME): $(C_OBJS)
+$(DISP_LIB_NAME): $(C_OBJS) | $(BUILD_DIR)
 	$(AR) rsD $(DISP_LIB_NAME) $(C_OBJS)
 
-$(SRCDIR)/%.o: $(SRCDIR)/%.cpp
+$(OBJDIR)/%.o: %.cpp | $(OBJDIR)
 	$(CXX) -c $(CXXFLAGS) $(CPPFLAGS) $< -o $@
 
-$(SHARED_OBJ): %.o: %.cpp
-	$(CXX) -c $(CXXFLAGS) $(CPPFLAGS) $< -o $@
-
-$(BUILD_DIR):
-	@$(MKDIR) $@
+$(OBJDIR)/%.o: %.c | $(OBJDIR)
+	@$(MKDIR) $(dir $@)
+	$(CC) -c $(CFLAGS) $(CPPFLAGS) $< -o $@
 
 .PHONY: all
-all: $(TARGET) $(DISP_LIB_NAME) | $(BUILD_DIR)
-	@$(CP) $^ $|
+all: $(TARGET) $(DISP_LIB_NAME)
 
 .PHONY: clean
 clean:
-	@$(RM) *.o ipp/*.o ipp/ipp_disp/intel64/*.o sgxssl/*.o $(TARGET) $(BUILD_DIR)/$(TARGET) $(LIB_NAME) $(DISP_LIB_NAME) $(BUILD_DIR)/$(DISP_LIB_NAME)
+	@$(RM) -r $(OBJDIR) $(TARGET) $(LIB_NAME) $(DISP_LIB_NAME)
 
 .PHONY: rebuild
 rebuild:

@@ -48,11 +48,20 @@ CPPFLAGS += -I..                     \
             -I$(COMMON_DIR)/inc/internal
 
 SOURCE := $(wildcard *.c)
-OBJECT := $(sort $(SOURCE:.c=.o))
+
+# Under the parent uinst tree: urtssim references these objects by path.
+OBJDIR := $(BUILD_DIR)/obj/sim_uinst/linux
+OBJECT := $(sort $(addprefix $(OBJDIR)/, $(SOURCE:.c=.o)))
 
 .PHONY: all
 all: $(OBJECT)
 
+$(OBJDIR)/%.o: %.c | $(OBJDIR)
+	$(CC) $(CFLAGS) $(CPPFLAGS) -c $< -o $@
+
+$(OBJDIR):
+	@$(MKDIR) $@
+
 .PHONY: clean
 clean:
-	@$(RM) *.o *~
+	@$(RM) *.o *~ $(OBJECT)

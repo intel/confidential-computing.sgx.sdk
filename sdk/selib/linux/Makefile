@@ -31,9 +31,12 @@
 
 include ../../../buildenv.mk
 
+# Per-variant object directory (BUILD_DIR is set per-variant in buildenv.mk)
+OBJDIR := $(BUILD_DIR)/obj/selib
+
 CXXFLAGS += $(ENCLAVE_CXXFLAGS) -Werror -fno-rtti -fno-exceptions
 
-CPPLAGS += -I$(COMMON_DIR)/inc/              \
+CPPFLAGS += -I$(COMMON_DIR)/inc/              \
            -I$(COMMON_DIR)/inc/internal/     \
            -I$(COMMON_DIR)/inc/tlibc         \
            -I$(LINUX_SDK_DIR)/tseal          \
@@ -42,22 +45,28 @@ CPPLAGS += -I$(COMMON_DIR)/inc/              \
 
 
 SRC  := $(wildcard ../*.cpp)
-OBJS := $(sort $(SRC:.cpp=.o))
+OBJS := $(sort $(addprefix $(OBJDIR)/, $(notdir $(SRC:.cpp=.o))))
 
-LIBSELIB := libselib.a
+LIBSELIB := $(BUILD_DIR)/libselib.a
 
 .PHONY: all
 all: $(LIBSELIB)
 
-$(LIBSELIB): $(OBJS)
+$(LIBSELIB): $(OBJS) | $(BUILD_DIR)
 	$(AR) rcsD $@ $^
 
-$(OBJS): %.o:%.cpp
-	$(CXX) -c $(CXXFLAGS) $(CPPLAGS) $< -o $@
+$(OBJDIR)/%.o: ../%.cpp | $(OBJDIR)
+	$(CXX) -c $(CXXFLAGS) $(CPPFLAGS) $< -o $@
+
+$(OBJDIR):
+	@$(MKDIR) $@
+
+$(BUILD_DIR):
+	@$(MKDIR) $@
 
 .PHONY: clean
 clean:
-	@$(RM) $(OBJS) $(LIBSELIB)
+	@$(RM) -r $(OBJDIR) $(LIBSELIB)
 
 .PHONY: rebuild
 rebuild: 

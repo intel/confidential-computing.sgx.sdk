@@ -7,12 +7,16 @@
 include ../../buildenv.mk
 
 LINUXDIR       := linux
-OBJDIR         := obj
-CPPRT          := libcpprt.a
-STAMP          := .stamp
-LOCKFILE       := .lockfile
-LIBCXXRT_LIB   := $(LINUX_EXTERNAL_DIR)/libcxxrt/libcxxrt.a
-LIBCXXRT_STAMP := $(OBJDIR)/.stamp
+OBJDIR         := $(BUILD_DIR)/obj/cpprt
+CPPRT          := $(BUILD_DIR)/libcpprt.a
+LIBCXXRT_LIB   := $(LINUX_EXTERNAL_DIR)/libcxxrt/build_$(BUILD_VARIANT)/libcxxrt.a
+LIBCXXRT_OBJDIR := $(OBJDIR)/libcxxrt_objs
+LIBCXXRT_STAMP := $(LIBCXXRT_OBJDIR)/.stamp
+# Keep libunwind build dirs at the same depth as the source tree so its
+# configure-generated relative include paths continue to resolve.
+LIBUNWIND_BUILD_PREFIX := $(LINUXDIR)/libunwind_build_
+LIBUNWIND_BUILD := $(LIBUNWIND_BUILD_PREFIX)$(BUILD_VARIANT)
+LIBUNWIND_LIB := $(LIBUNWIND_BUILD)/src/.libs/libunwind.a
 
 CFLAGS   += $(ENCLAVE_CFLAGS) -Werror=format-security
 CXXFLAGS += $(ENCLAVE_CXXFLAGS) -Werror=format-security
@@ -38,27 +42,32 @@ CPP_SRCS += tcxx_version.cpp
 CC_SRCS  := $(wildcard $(LINUXDIR)/*.cc)
 C_SRCS   := $(wildcard $(LINUXDIR)/*.c)
 
-CPP_OBJS := $(CPP_SRCS:.cpp=.o)
-CC_OBJS  := $(CC_SRCS:.cc=.o)
-C_OBJS   := $(C_SRCS:.c=.o)
+CPP_OBJS := $(addprefix $(OBJDIR)/, $(notdir $(CPP_SRCS:.cpp=.o)))
+CC_OBJS  := $(addprefix $(OBJDIR)/, $(notdir $(CC_SRCS:.cc=.o)))
+C_OBJS   := $(addprefix $(OBJDIR)/, $(notdir $(C_SRCS:.c=.o)))
 
 OBJS := $(sort $(CPP_OBJS) $(C_OBJS) $(CC_OBJS))
+
+vpath %.c $(LINUXDIR)
+vpath %.cc $(LINUXDIR)
+vpath %.cpp memory_manage .
 
 $(OBJDIR):
 	$(MKDIR) $(OBJDIR)
 
 $(LIBCXXRT_STAMP): $(OBJDIR) $(LIBCXXRT_LIB)
-	$(RM) $(OBJDIR)/*.o
-	cd $(OBJDIR) && $(AR) x $(LIBCXXRT_LIB)
-	touch $(STAMP)
+	$(RM) -r $(LIBCXXRT_OBJDIR)
+	$(MKDIR) $(LIBCXXRT_OBJDIR)
+	cd $(LIBCXXRT_OBJDIR) && $(AR) x $(LIBCXXRT_LIB)
+	touch $(LIBCXXRT_STAMP)
 
-$(C_OBJS): %.o: %.c
+$(OBJDIR)/%.o: %.c | $(OBJDIR)
 	$(CC) -c  $(CFLAGS)   $(CPPFLAGS) $< -o $@
 
-$(CC_OBJS): %.o: %.cc
+$(OBJDIR)/%.o: %.cc | $(OBJDIR)
 	$(CXX) -c $(CXXFLAGS) $(CPPFLAGS) $< -o $@
 
-$(CPP_OBJS): %.o: %.cpp
+$(OBJDIR)/%.o: %.cpp | $(OBJDIR)
 	$(CXX) -c $(CXXFLAGS) $(CPPFLAGS) $< -o $@
 
 
@@ -69,23 +78,33 @@ all: $(CPPRT)
 prepare-libunwind:
 	$(CP) linux/pthread_compat.h $(LIBUNWIND_DIR)/include
 
-$(CPPRT): $(OBJS) $(LIBCXXRT_STAMP) prepare-libunwind libunwind
-	$(CP) $(LIBUNWIND_DIR)/src/.libs/libunwind.a $(CPPRT)
-	@LIBCXXRT_OBJ="$(wildcard $(OBJDIR)/*.o)"; \
+$(LIBCXXRT_LIB):
+	$(MAKE) -C $(LINUX_EXTERNAL_DIR)/libcxxrt
+
+$(CPPRT): $(OBJS) $(LIBCXXRT_STAMP) prepare-libunwind libunwind | $(BUILD_DIR)
+	$(CP) $(LIBUNWIND_LIB) $(CPPRT)
+	@LIBCXXRT_OBJ="$(wildcard $(LIBCXXRT_OBJDIR)/*.o)"; \
 	$(AR) rs $@ $(OBJS) $$LIBCXXRT_OBJ
 
 .PHONY: libunwind
+# Fast path: once this variant's src/.libs/libunwind.a exists, skip autogen/configure
+# entirely and keep the incremental outputs intact. autogen.sh only runs on a cache
+# miss, i.e. the first build for this variant.
 libunwind:
-	cd $(LIBUNWIND_DIR)/ && \
-		( test -f Makefile || CFLAGS="$(CFLAGS)" ./autogen.sh ) && \
-		$(MAKE) -j$(shell nproc)
+	$(MKDIR) $(LIBUNWIND_BUILD)
+	test -f $(LIBUNWIND_LIB) || (cd $(LIBUNWIND_BUILD) && CFLAGS="$(CFLAGS)" $(LIBUNWIND_DIR)/autogen.sh)
+	$(MAKE) -C $(LIBUNWIND_BUILD) -j$(shell nproc)
+
+$(BUILD_DIR):
+	@$(MKDIR) $@
 
 .PHONY: clean
+# Every flavor's build tree goes, not just this pass's: the autotools output below
+# ($(LIBUNWIND_DIR)/config, configure, *.in) is shared by all of them, so leaving one
+# behind would strand a build dir whose Makefile re-triggers the maintainer rules.
 clean:
-	@$(RM) $(OBJS) $(CPPRT)
-ifeq ("$(shell test -f $(LIBUNWIND_DIR)/Makefile && echo Makefile exists)", "Makefile exists")
-	@$(MAKE) -C $(LIBUNWIND_DIR) clean
-endif
+	@$(RM) -r $(CPPRT) $(OBJDIR)
+	@$(RM) -r $(addprefix $(LIBUNWIND_BUILD_PREFIX),$(SGX_BUILD_VARIANTS))
 	@$(RM) -r $(LIBUNWIND_DIR)/INSTALL             \
               $(LIBUNWIND_DIR)/Makefile.in         \
               $(LIBUNWIND_DIR)/aclocal.m4          \
@@ -96,6 +115,5 @@ endif
               $(LIBUNWIND_DIR)/include/pthread_compat.h \
               $(LIBUNWIND_DIR)/src/Makefile.in   \
               $(LIBUNWIND_DIR)/Makefile          \
-              $(LIBUNWIND_DIR)/m4                \
-              $(OBJDIR)
+              $(LIBUNWIND_DIR)/m4
 

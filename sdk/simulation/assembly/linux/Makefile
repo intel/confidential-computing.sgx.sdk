@@ -34,9 +34,18 @@ include ../../../../buildenv.mk
 ASFLAGS  += -Werror $(CFLAGS)
 CPPFLAGS += -Werror -I$(COMMON_DIR)/inc/internal
 
+OBJDIR := $(BUILD_DIR)/obj/sim_assembly
+OBJS := $(addprefix $(OBJDIR)/, lowlib.o sgxsim.o)
+
 .PHONY: all
-all: lowlib.o sgxsim.o
+all: $(OBJS)
+
+$(OBJDIR)/%.o: %.S | $(OBJDIR)
+	$(CC) $(ASFLAGS) $(CPPFLAGS) -c $< -o $@
+
+$(OBJDIR):
+	@$(MKDIR) $@
 
 .PHONY: clean
 clean:
-	@$(RM) *.o
+	@$(RM) *.o $(OBJS)

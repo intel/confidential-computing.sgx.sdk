@@ -6,6 +6,8 @@
 
 include ../../../buildenv.mk
 
+OBJDIR := $(BUILD_DIR)/obj/tswitchless
+
 # SL = Switch-Less
 SL_DIR := $(LINUX_SDK_DIR)/switchless
 SL_DIR_COMMON := $(SL_DIR)/common
@@ -19,7 +21,9 @@ EDGER8R = $(EDGER8R_DIR)/_build/Edger8r.native
 
 # Files that do NOT match *_untrusted.c or *_untrusted.S are trusted components
 C_SRCS := $(wildcard $(SL_DIR_SRCS)/*.c)
-C_OBJS := $(C_SRCS:.c=.o)
+C_OBJS := $(addprefix $(OBJDIR)/, $(notdir $(C_SRCS:.c=.o)))
+
+vpath %.c $(SL_DIR_SRCS) $(SL_DIR_COMMON)
 
 ALL_OBJS := $(C_OBJS)
 
@@ -51,24 +55,27 @@ endif
 
 
 # Primary build targets
-OUT_LIB := libsgx_tswitchless.a
+OUT_LIB := $(BUILD_DIR)/libsgx_tswitchless.a
 
 GREEN :=\033[1;32m
 NC :=\033[0m
 
+$(OBJDIR):
+	@$(MKDIR) $@
+
+$(BUILD_DIR):
+	@$(MKDIR) $@
+
 .PHONY: all build_src clean
-all: build_src $(BUILD_DIR)/$(OUT_LIB)
+all: build_src
 
 build_src: $(OUT_LIB)
 
-$(OUT_LIB): $(ALL_OBJS)
+$(OUT_LIB): $(ALL_OBJS) | $(BUILD_DIR)
 	@$(AR) rcs $@ $^
 	@echo "$(GREEN)LINK => $@$(NC)"
 
-$(BUILD_DIR)/$(OUT_LIB): $(OUT_LIB) | $(BUILD_DIR)
-	$(CP) $(OUT_LIB) $(BUILD_DIR)/
-
-$(C_OBJS): %.o: %.c sgx_tswitchless_t.h
+$(OBJDIR)/%.o: %.c sgx_tswitchless_t.h | $(OBJDIR)
 	@$(CXX) $(SL_CXXFLAGS) -c $< -o $@
 	@echo "$(CXX) <= $@"
 
@@ -81,6 +88,7 @@ $(EDGER8R):
 
 
 clean:
-	@$(RM) -f $(OUT_LIB) $(ALL_OBJS) $(BUILD_DIR)/$(OUT_LIB) sgx_tswitchless_t.h
+	@$(RM) $(OUT_LIB) sgx_tswitchless_t.h
+	@$(RM) -r $(OBJDIR)
 
 

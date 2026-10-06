@@ -44,10 +44,12 @@ EDGER8R = $(EDGER8R_DIR)/_build/Edger8r.native
 
 CPP_SRCS := $(wildcard $(SL_DIR_SRCS)/*.cpp)
 
+OBJDIR := $(BUILD_DIR)/obj/sgx_uswitchless
+
 # Files that do NOT match *_untrusted.c or *_untrusted.S are trusted components
 C_SRCS := $(wildcard $(SL_DIR_SRCS)/*.c)
-C_OBJS := $(C_SRCS:.c=.o)
-CPP_OBJS := $(CPP_SRCS:.cpp=.o)
+C_OBJS := $(patsubst $(SL_DIR_SRCS)/%.c,$(OBJDIR)/%.o,$(C_SRCS))
+CPP_OBJS := $(patsubst $(SL_DIR_SRCS)/%.cpp,$(OBJDIR)/%.o,$(CPP_SRCS))
 
 ALL_OBJS := $(CPP_OBJS) $(C_OBJS)
 
@@ -77,24 +79,24 @@ GREEN :=\033[1;32m
 NC :=\033[0m
 
 .PHONY: all build_src clean
-all: build_src $(BUILD_DIR)/$(OUT_LIB)
+all: $(BUILD_DIR)/$(OUT_LIB)
 
-build_src: $(OUT_LIB)
+build_src: $(BUILD_DIR)/$(OUT_LIB)
 
-$(OUT_LIB): $(ALL_OBJS)
+$(BUILD_DIR)/$(OUT_LIB): $(ALL_OBJS) | $(BUILD_DIR)
 	@$(AR) rcs $@ $^
 	@echo "$(GREEN)LINK => $@$(NC)"
 
-$(BUILD_DIR)/$(OUT_LIB): $(OUT_LIB) | $(BUILD_DIR)
-	$(CP) $(OUT_LIB) $(BUILD_DIR)/
-
-$(C_OBJS): %.o: %.c sgx_tswitchless_u.h
+$(C_OBJS): $(OBJDIR)/%.o: $(SL_DIR_SRCS)/%.c sgx_tswitchless_u.h | $(OBJDIR)
 	@$(CXX) $(SL_CXXFLAGS) -c $< -o $@
 	@echo "$(CXX) <= $@"
 
-$(CPP_OBJS): %.o: %.cpp
+$(CPP_OBJS): $(OBJDIR)/%.o: $(SL_DIR_SRCS)/%.cpp | $(OBJDIR)
 	@$(CXX) $(SL_CXXFLAGS) -c $< -o $@
 	@echo "$(CXX) <= $@"
+
+$(BUILD_DIR) $(OBJDIR):
+	@$(MKDIR) $@
 
 
 sgx_tswitchless_u.h: $(EDGER8R)

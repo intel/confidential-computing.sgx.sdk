@@ -24,31 +24,35 @@ CPPFLAGS += -I$(COMMON_DIR)/inc/         \
 
 CXXFLAGS += -Werror -fPIC $(CET_FLAGS)
 
-OBJ1 := linux/set_tls.o \
-        linux/restore_tls.o \
-        linux/get_tcs.o
+OBJDIR := $(BUILD_DIR)/obj/sim_uinst
 
-LIBSESIMU_U := libsesimu_u.a
+OBJ1 := $(addprefix $(OBJDIR)/linux/, set_tls.o restore_tls.o get_tcs.o)
+
+LIBSESIMU_U := $(OBJDIR)/libsesimu_u.a
 
 .PHONY:all
 all: $(LIBSESIMU_U)
 
-enclave_mngr.o: enclave_mngr.cpp
+$(OBJDIR)/enclave_mngr.o: enclave_mngr.cpp | $(OBJDIR)
 	$(CXX) $(CXXFLAGS) $(CPPFLAGS) -c $< -o $@
 
 # Explicitly disable optimization for 'u_instructions.cpp',
 # since the '_SE3' function has assumptions on stack layout.
 #
-u_instructions.o: u_instructions.cpp
+$(OBJDIR)/u_instructions.o: u_instructions.cpp | $(OBJDIR)
 	$(CXX) $(CXXFLAGS) $(CPPFLAGS) -O0 -Wno-error=cpp -c $< -o $@
 
-$(LIBSESIMU_U): u_instructions.o enclave_mngr.o $(OBJ1)
+$(LIBSESIMU_U): $(OBJDIR)/u_instructions.o $(OBJDIR)/enclave_mngr.o $(OBJ1)
 	$(AR) rcs $@ $^
 
 $(OBJ1):
 	$(MAKE) -C linux
 
+$(OBJDIR):
+	@$(MKDIR) $@
+
 .PHONY: clean
 clean:
 	$(MAKE) -C linux clean
 	@$(RM) *.o *.a *.so
+	@$(RM) -r $(OBJDIR)

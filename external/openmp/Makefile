@@ -9,8 +9,12 @@ include ../../buildenv.mk
 # below as the clone fallback).
 OMP_DIR = openmp_code
 
-# Out-of-source cmake build dir and install tree, both under $(OMP_OUT).
-OMP_OUT ?= ./build
+# Out-of-source cmake build dir and install tree, both under $(OMP_OUT). $(OMP_ROOT) holds
+# one subtree per LVI flavor (BUILD_VARIANT = linux / linuxLOAD / linuxCF), so the LOAD/CF/
+# default passes never share a CMake cache or objects and can run back to back without a
+# clean in between.
+OMP_ROOT = ./build
+OMP_OUT = $(OMP_ROOT)/$(BUILD_VARIANT)
 SGX_OMP_DIR = $(OMP_OUT)/trusted
 SGX_OMP_BUILD = $(OMP_OUT)/cmake-trusted
 
@@ -66,9 +70,18 @@ $(LIBOMP): $(NEED_PATCH)
 	@$(MAKE) -C $(SGX_OMP_BUILD)
 	@$(MAKE) -C $(SGX_OMP_BUILD) install
 
+.PHONY: clean_legacy
+# One-off: before the per-variant split these trees sat directly under build/.
+# Paths are literal, never variables, so an overridden build dir cannot widen the delete.
+clean_legacy:
+	@$(RM) -rf build/trusted build/cmake-trusted
+
+# Drops every flavor's tree, not just the one this pass configured. Names the
+# variants instead of removing $(OMP_ROOT); the root goes only once it is empty.
 .PHONY: clean
-clean:
-	$(RM) -rf $(OMP_OUT) $(BUILD_DIR)/libsgx_omp.a
+clean: clean_legacy
+	$(RM) -rf $(addprefix $(OMP_ROOT)/,$(SGX_BUILD_VARIANTS)) $(BUILD_DIR)/libsgx_omp.a
+	@rmdir --ignore-fail-on-non-empty $(OMP_ROOT) 2>/dev/null || true
 
 .PHONY: rebuild
 rebuild:

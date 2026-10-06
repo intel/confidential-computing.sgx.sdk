@@ -6,6 +6,11 @@
 
 include ../../buildenv.mk
 
+# Per-variant object directory (BUILD_DIR is set per-variant in buildenv.mk)
+# Passed to linux/Makefile explicitly below rather than exported, so the child
+# takes it as a command-line value and ignores any stray OBJDIR in the environment.
+OBJDIR := $(BUILD_DIR)/obj/trts
+
 CPPFLAGS += -I$(COMMON_DIR)/inc          \
             -I$(COMMON_DIR)/inc/internal \
             -I$(COMMON_DIR)/inc/tlibc    \
@@ -33,33 +38,37 @@ OBJS1 := init_enclave.o  \
 
 OBJS2 := trts_nsp.o
 
-OBJS3 := ema_rt.o
+# FIXME: trusted code, but built with the untrusted $(CFLAGS) and an empty
+# $(TCFLAGS): no -ffreestanding/-nostdinc, no CVE-2020-0551. Pre-existing.
+OBJS3 := ctd.o # The CTD requires AVX2
 
-OBJS4 := ctd.o # The CTD requires AVX2
-
-OBJS := $(OBJS1) $(OBJS2) $(OBJ3) $(OBJS4)
+OBJS := $(addprefix $(OBJDIR)/, $(OBJS1) $(OBJS2) $(OBJS3))
+# linux/Makefile archives these but must never rebuild them -- only the rules
+# below apply the objcopy section-flag pass.
+TRTS_OBJS := $(OBJS)
+export TRTS_OBJS
 
 all: $(OBJS) elf_parser
 
-$(OBJS1): %.o: %.cpp
+$(addprefix $(OBJDIR)/, $(OBJS1)): $(OBJDIR)/%.o: %.cpp | $(OBJDIR)
 	$(CXX) -c $(CXXFLAGS) $(CPPFLAGS) -fPIC $< -o $@
 	objcopy $@ --set-section-flags .niprod='alloc','readonly'
 
-$(OBJS2): %.o: %.cpp
+$(addprefix $(OBJDIR)/, $(OBJS2)): $(OBJDIR)/%.o: %.cpp | $(OBJDIR)
 	$(CXX) -c $(TCXXFLAGS) $(CPPFLAGS) -fPIC $< -o $@
 
-$(OBJS3): %.o: %.c
-	$(CC) -c $(TCFLAGS) $(CFLAGS) -fPIC $< -o $@
-
-$(OBJS4): %.o: %.c
+$(addprefix $(OBJDIR)/, $(OBJS3)): $(OBJDIR)/%.o: %.c | $(OBJDIR)
 	$(CC) -mavx2 -O3 -masm=intel $(filter-out -O2,$(CFLAGS)) $(TCFLAGS) \
 		-fPIC $(CPPFLAGS) -c $< -o $@
 
+$(OBJDIR):
+	@$(MKDIR) $@
+
 .PHONY: elf_parser
 elf_parser: $(OBJS)
-	$(MAKE) -C linux
+	$(MAKE) -C linux OBJDIR=$(OBJDIR)
 
 .PHONY: clean
 clean:
-	@$(RM) $(OBJS) *.bak *~
-	$(MAKE) -C linux clean
+	@$(RM) -r $(OBJDIR) *.bak *~
+	$(MAKE) -C linux clean OBJDIR=$(OBJDIR)

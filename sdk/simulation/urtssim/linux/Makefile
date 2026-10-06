@@ -43,8 +43,7 @@ DIR5 := $(LINUX_ENCLAVE_RUNTIME_DIR)/../common/src/linux
 DIR6 := $(LINUX_ENCLAVE_RUNTIME_DIR)/../common/src
 
 
-LDFLAGS += -L$(COMMON_DIR)/se_wrapper \
-           -L$(SIM_DIR)/uae_service_sim/linux
+LDFLAGS += -L$(BUILD_DIR)
 LDFLAGS += -L$(VTUNE_DIR)/sdk/src/ittnotify/ -littnotify -ldl -lpthread
 
 OBJ1 := enclave.o         \
@@ -80,18 +79,21 @@ OBJ5 := enclave_creator_sim.o \
         crypto_rsa_key.o      \
 	crypto_rsa3072.o
 
-OBJ6 := $(SIM_DIR)/driver_api/driver_api.o \
-        $(SIM_DIR)/assembly/linux/lowlib.o \
-        $(SIM_DIR)/assembly/linux/sgxsim.o \
-        $(SIM_DIR)/uinst/u_instructions.o  \
-        $(SIM_DIR)/uinst/enclave_mngr.o    \
-        $(SIM_DIR)/uinst/linux/get_tcs.o   \
-        $(SIM_DIR)/uinst/linux/set_tls.o   \
-        $(SIM_DIR)/uinst/linux/restore_tls.o
+OBJ6 := $(BUILD_DIR)/obj/sim_driver_api/driver_api.o \
+        $(BUILD_DIR)/obj/sim_assembly/lowlib.o \
+        $(BUILD_DIR)/obj/sim_assembly/sgxsim.o \
+        $(BUILD_DIR)/obj/sim_uinst/u_instructions.o  \
+        $(BUILD_DIR)/obj/sim_uinst/enclave_mngr.o    \
+        $(BUILD_DIR)/obj/sim_uinst/linux/get_tcs.o   \
+        $(BUILD_DIR)/obj/sim_uinst/linux/set_tls.o   \
+        $(BUILD_DIR)/obj/sim_uinst/linux/restore_tls.o
 
 		
-CPP_OBJ := $(OBJ1) $(OBJ2) $(OBJ3) $(OBJ5)
-OBJ     := $(CPP_OBJ) $(C_OBJ) $(OBJ4)
+# .so links here; the objects are what must be per-variant.
+OBJDIR := $(BUILD_DIR)/obj/urtssim
+
+CPP_OBJ := $(addprefix $(OBJDIR)/, $(OBJ1) $(OBJ2) $(OBJ3) $(OBJ5))
+OBJ     := $(CPP_OBJ) $(addprefix $(OBJDIR)/, $(C_OBJ) $(OBJ4))
 
 vpath %.cpp .:$(DIR1):$(DIR2):$(DIR3):$(DIR4):$(DIR6)
 vpath %.S   .:$(DIR2):$(DIR5)
@@ -99,16 +101,16 @@ vpath %.c .:$(DIR6)
 
 LDFLAGS += $(COMMON_LDFLAGS) -Wl,--version-script=$(LINUX_ENCLAVE_RUNTIME_DIR)/urts/linux/urts.lds
 
-LIBURTSSIM_SHARED := libsgx_urts_sim.so
-LIBURTS_DEPLOY := libsgx_urts_deploy.so
+# Linked per variant: a single source-tree .so would look up to date to the next
+# pass, which would then publish the previous variant's binary as its own.
+LIBURTSSIM_SHARED := $(BUILD_DIR)/libsgx_urts_sim.so
+LIBURTS_DEPLOY := $(BUILD_DIR)/libsgx_urts_deploy.so
 
 LDLIBS += -lwrapper $(CRYPTO_LIB) -Wl,-Bdynamic -Wl,-Bsymbolic -lsgx_uae_service_sim
-SONAME = $(LIBURTSSIM_SHARED)
+SONAME = $(notdir $(LIBURTSSIM_SHARED))
 
 .PHONY: all
-all: $(LIBURTSSIM_SHARED) $(LIBURTS_DEPLOY) | $(BUILD_DIR)
-	$(CP) $(LIBURTSSIM_SHARED) $|
-	$(CP) $(LIBURTS_DEPLOY) $|
+all: $(LIBURTSSIM_SHARED) $(LIBURTS_DEPLOY)
 
 .PHONY: unittests test
 unittests:
@@ -117,7 +119,7 @@ unittests:
 test:
 	+$(MAKE) -C test test
 
-$(LIBURTSSIM_SHARED): simasm uinst driver_api wrapper uae_service_sim $(OBJ) $(OBJ6) ittnotify
+$(LIBURTSSIM_SHARED): simasm uinst driver_api wrapper uae_service_sim $(OBJ) $(OBJ6) ittnotify | $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) -shared -Wl,-soname=$(SONAME) $(OBJ) $(OBJ6) $(LDFLAGS) $(LDLIBS) -o $@
 
 $(BUILD_DIR):
@@ -125,11 +127,14 @@ $(BUILD_DIR):
 
 $(OBJ6): | uinst simasm driver_api
 
-$(OBJ4): %.o: %.S
+$(addprefix $(OBJDIR)/, $(OBJ4)): $(OBJDIR)/%.o: %.S | $(OBJDIR)
 	$(CC) -c $(CFLAGS) $(CPPFLAGS) $< -o $@
 
-$(CPP_OBJ): %.o: %.cpp
+$(CPP_OBJ): $(OBJDIR)/%.o: %.cpp | $(OBJDIR)
 	$(CXX) -c $(CXXFLAGS) $(CPPFLAGS) $< -o $@
+
+$(OBJDIR):
+	@$(MKDIR) $@
 
 .PHONY: wrapper
 wrapper:
@@ -155,14 +160,14 @@ uae_service_sim:
 ittnotify:
 	CFLAGS= CXXFLAGS= $(MAKE) -C $(VTUNE_DIR)/sdk/src/ittnotify/
 
-$(LIBURTS_DEPLOY):../urts_deploy.c
+$(LIBURTS_DEPLOY):../urts_deploy.c | $(BUILD_DIR)
 	 $(CC) -I$(COMMON_DIR)/inc $(CET_FLAGS) $(CET_LDFLAGS) -shared -fPIC -Wl,-soname=libsgx_urts.so.$(call get_major_version,URTS_VERSION) $< -o $@
 
 .PHONY: clean
 clean::
 	+$(MAKE) -C test clean
 	@$(RM) *.o $(LIBURTSSIM_SHARED) $(LIBURTS_DEPLOY)
-	@$(RM) $(BUILD_DIR)/$(LIBURTSSIM_SHARED) $(BUILD_DIR)/$(LIBURTS_DEPLOY)
+	@$(RM) -r $(OBJDIR)
 	$(MAKE) -C $(COMMON_DIR)/se_wrapper                                    clean
 	$(MAKE) -C $(SIM_DIR)/driver_api/                                      clean
 	$(MAKE) -C $(SIM_DIR)/assembly/                                        clean
