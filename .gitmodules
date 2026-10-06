@@ -7,7 +7,7 @@
 [submodule "ipp-crypto"]
 	path = external/ippcp_internal/ipp-crypto
 	url = https://github.com/intel/cryptography-primitives.git
-	branch = cryptography-primitives_2_2_0
+	branch = cryptography-primitives_2_3_0
 	# external code, w/ custom patches applied in-place, so ignore changes-wise (no intent to upstream)
 	ignore = dirty
 [submodule "external/protobuf/protobuf_code"]
