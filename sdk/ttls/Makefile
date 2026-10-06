@@ -39,7 +39,7 @@ INCLUDE += -I$(CBOR_OUT)/trusted/include
 
 INCLUDE_TDX += -I$(CBOR_OUT)/untrusted/include
 
-CXXFLAGS_TDX := $(CXXFLAGS) $(COMMON_LDFLAGS) -fPIC -Werror -Wno-unused-parameter -g
+CXXFLAGS_TDX := $(CXXFLAGS) $(COMMON_LDFLAGS) -fPIC -Werror -Wno-unused-parameter
 CXXFLAGS += $(ENCLAVE_CXXFLAGS) -Werror
 
 EDGER8R_DIR    := $(LINUX_SDK_DIR)/edger8r/linux
