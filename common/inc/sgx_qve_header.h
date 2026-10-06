@@ -163,6 +163,8 @@ typedef struct _sgx_ql_qv_supplemental_t
     uint8_t tdx_curr_server_td_hash[48];          ///< Current SERVTD_HASH (non-NRX) or Mig Policy Hash (NRX)
     uint32_t tdx_curr_server_td_attr[2];          ///< Current SERVTD_ATTR (non-NRX) or 0 (NRX) CUR_SERV_TD_HASH generator policy.00's is default security safe.
 
+    uint8_t tee_report_type;                      ///< Quote body type: 1: SGX, 2: TD Report for TDX 1.0, 3: TD Report for TDX 1.5, 4: TD Report for TDX 1.5 EX
+
 } sgx_ql_qv_supplemental_t;
 
 #ifdef _MSC_VER
