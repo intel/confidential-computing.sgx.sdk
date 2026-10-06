@@ -82,6 +82,37 @@ PCL_SIM_LIB_C_FLAGS += -DTURN_OFF_O2
 PCL_SIM_LIB_CPP_FLAGS += -DTURN_OFF_O2
 endif
 
+# Relocate every allocable PCL section into the non-encrypted .nip* sections.
+# sgx_encrypt (sdk/encrypt_enclave, can_modify()) keeps ONLY a fixed whitelist
+# in the clear (.nipx/.nipd/.niprod); any other allocable section in a PCL
+# enclave is encrypted. objcopy --rename-section matches an exact name, so the
+# TCFLAGS/TCXXFLAGS filter-out of -ffunction-sections/-fdata-sections above is
+# necessary but not sufficient: at -O2 GCC still splits out .text.unlikely for a
+# cold function, .rodata.str1.1 for a string literal and .data.rel.* for
+# relocated const data. Rename every .text*/.rodata*/.data* instead, and fail
+# the recipe on the first error so a partial rename can never ship.
+define rename_nip_sections
+sections=`$(READELF) -SW $(1)` || exit 1; \
+for sec in `echo "$$sections" | sed -n 's/.*\] \(\.[^[:space:]]*\).*/\1/p'`; do \
+	case $$sec in \
+	.text*)   $(OBJCOPY) --rename-section $$sec=$(NIPX) $(1) || exit 1 ;; \
+	.rodata*) $(OBJCOPY) --rename-section $$sec=$(NIPRODT) $(1) || exit 1 ;; \
+	.data*)   $(OBJCOPY) --rename-section $$sec=$(NIPD) $(1) || exit 1 ;; \
+	esac; \
+done
+endef
+
+# Backstop for the above: a section that escapes .nip* is encrypted and only
+# faults at enclave load, so turn it into a build error here instead.
+define assert_nip_only
+sections=`$(READELF) -SW $(1)` || exit 1; \
+left=`echo "$$sections" | sed -n 's/.*\] \(\.[^[:space:]]*\) .*/\1/p' | grep -E '^\.(text|rodata|data)' | sort -u | tr '\n' ' '`; \
+if [ -n "$$left" ]; then \
+	echo "ERROR: $(1): section(s) outside $(NIPX)/$(NIPD)/$(NIPRODT) would be encrypted: $$left" >&2; \
+	exit 1; \
+fi
+endef
+
 # targets
 .PHONY: all
 
@@ -98,6 +129,7 @@ $(BUILD_DIR):
 $(PCL_LIB):$(PCL_CPP_OBJECTS) $(PCL_ASM_OBJECTS) $(PCL_C_OBJECTS)
 	@echo "library build with DEBUG =" $(DEBUG)
 	$(PCLVERBOSE)$(AR) -rc $@ $^
+	$(PCLVERBOSE)$(call assert_nip_only,$@)
 	@echo "AR   <=  $@"
 
     
@@ -105,56 +137,45 @@ $(PCL_LIB):$(PCL_CPP_OBJECTS) $(PCL_ASM_OBJECTS) $(PCL_C_OBJECTS)
 $(PCL_SIM_LIB):$(PCL_SIM_CPP_OBJECTS) $(PCL_ASM_OBJECTS) $(PCL_SIM_C_OBJECTS)
 	@echo "library build with DEBUG =" $(DEBUG)
 	$(PCLVERBOSE)$(AR) -rc $@ $^
+	$(PCLVERBOSE)$(call assert_nip_only,$@)
 	@echo "AR   <=  $@"
 
 
 %.o: %.s
 	$(PCLVERBOSE)mkdir -p $(@D)
 	$(PCLVERBOSE)$(CC) $(PCL_LIB_C_FLAGS) -c $< -o $@ 
-	$(PCLVERBOSE)$(OBJCOPY) $@ --rename-section .text=$(NIPX)
-	$(PCLVERBOSE)$(OBJCOPY) $@ --rename-section .data=$(NIPD)
-	$(PCLVERBOSE)$(OBJCOPY) $@ --rename-section .rodata=$(NIPRODT)
+	$(PCLVERBOSE)$(call rename_nip_sections,$@)
 	@echo "CC  <=  $<"
 
 %.o: %.c
 	$(PCLVERBOSE)mkdir -p $(@D)
 	$(PCLVERBOSE)$(CC) $(PCL_LIB_C_FLAGS) -c $< -o $@
-	$(PCLVERBOSE)$(OBJCOPY) $@ --rename-section .text=$(NIPX)
-	$(PCLVERBOSE)$(OBJCOPY) $@ --rename-section .data=$(NIPD)
-	$(PCLVERBOSE)$(OBJCOPY) $@ --rename-section .rodata=$(NIPRODT)
+	$(PCLVERBOSE)$(call rename_nip_sections,$@)
 	@echo "CC  <=  $<"
 
 %.o: %.cpp
 	$(PCLVERBOSE)mkdir -p $(@D)
 	$(PCLVERBOSE)$(CXX) $(PCL_LIB_CPP_FLAGS) -c $< -o $@
-	$(PCLVERBOSE)$(OBJCOPY) $@ --rename-section .text=$(NIPX)
-	$(PCLVERBOSE)$(OBJCOPY) $@ --rename-section .data=$(NIPD)
-	$(PCLVERBOSE)$(OBJCOPY) $@ --rename-section .rodata=$(NIPRODT)
+	$(PCLVERBOSE)$(call rename_nip_sections,$@)
 	@echo "CXX  <=  $<"
 
 # Simulation objects
 $(SIM_OBJ_DIR)%.o: %.s
 	$(PCLVERBOSE)mkdir -p $(@D)
 	$(PCLVERBOSE)$(CC) $(PCL_SIM_LIB_C_FLAGS) -c $< -o $@ 
-	$(PCLVERBOSE)$(OBJCOPY) $@ --rename-section .text=$(NIPX)
-	$(PCLVERBOSE)$(OBJCOPY) $@ --rename-section .data=$(NIPD)
-	$(PCLVERBOSE)$(OBJCOPY) $@ --rename-section .rodata=$(NIPRODT)
+	$(PCLVERBOSE)$(call rename_nip_sections,$@)
 	@echo "CC  <=  $<"
 
 $(SIM_OBJ_DIR)%.o: %.c
 	$(PCLVERBOSE)mkdir -p $(@D)
 	$(PCLVERBOSE)$(CC) $(PCL_SIM_LIB_C_FLAGS) -c $< -o $@
-	$(PCLVERBOSE)$(OBJCOPY) $@ --rename-section .text=$(NIPX)
-	$(PCLVERBOSE)$(OBJCOPY) $@ --rename-section .data=$(NIPD)
-	$(PCLVERBOSE)$(OBJCOPY) $@ --rename-section .rodata=$(NIPRODT)
+	$(PCLVERBOSE)$(call rename_nip_sections,$@)
 	@echo "CC  <=  $<"
 
 $(SIM_OBJ_DIR)%.o: %.cpp
 	$(PCLVERBOSE)mkdir -p $(@D)
 	$(PCLVERBOSE)$(CXX) $(PCL_SIM_LIB_CPP_FLAGS) -c $< -o $@
-	$(PCLVERBOSE)$(OBJCOPY) $@ --rename-section .text=$(NIPX)
-	$(PCLVERBOSE)$(OBJCOPY) $@ --rename-section .data=$(NIPD)
-	$(PCLVERBOSE)$(OBJCOPY) $@ --rename-section .rodata=$(NIPRODT)
+	$(PCLVERBOSE)$(call rename_nip_sections,$@)
 	@echo "CXX  <=  $<"
 
 .PHONY: clean

@@ -131,6 +131,7 @@ LN    := ln -sf
 MKDIR := mkdir -p
 STRIP := strip
 OBJCOPY := objcopy
+READELF := readelf
 NIPX := .nipx
 NIPD := .nipd
 NIPRODT := .niprod
