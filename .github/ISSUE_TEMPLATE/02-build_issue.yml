@@ -47,8 +47,8 @@ body:
     id: flavor
     attributes:
       label: Build flavor
-      description: Any non-default build options, e.g., `USE_OPT_LIBS` (IPP vs SGXSSL), mitigation flavor, `DEBUG=1`, `SGX_MODE`. Use `n/a` for a plain `make sdk`.
-      placeholder: "USE_OPT_LIBS=0, DEBUG=1"
+      description: Any non-default build options, e.g., mitigation flavor, `DEBUG=1`, `SGX_MODE`. (`USE_OPT_LIBS` is legacy — the SGXSSL flavor was removed in 2.31 — but still relevant when reporting against an older release.) Use `n/a` for a plain `make sdk`.
+      placeholder: "DEBUG=1, MITIGATION-CVE-2020-0551=LOAD"
 
   - type: textarea
     id: command

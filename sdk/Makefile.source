@@ -356,7 +356,11 @@ clean_legacy:
 	@$(RM) -f utls/*.o utls/libsgx_utls.a utls/../ttls/*.o
 	@$(RM) -f protected_fs/sgx_tprotected_fs/*.o protected_fs/sgx_tprotected_fs/libsgx_tprotected_fs.a
 	@$(RM) -f switchless/sgx_tswitchless/*.o switchless/sgx_tswitchless/libsgx_tswitchless.a
-	@$(RM) -f tlibcrypto/*.o tlibcrypto/ipp/*.o tlibcrypto/sgxssl/*.o tlibcrypto/ipp/ipp_disp/intel64/*.o tlibcrypto/libsgx_tcrypto.a tlibcrypto/ipp/libsgx_tcrypto_ipp.a tlibcrypto/sgxssl/libsgx_tcrypto_sgxssl.a tlibcrypto/libsgx_disp.a
+	@$(RM) -f tlibcrypto/*.o tlibcrypto/ipp/*.o tlibcrypto/ipp/ipp_disp/intel64/*.o tlibcrypto/libsgx_tcrypto.a tlibcrypto/ipp/libsgx_tcrypto_ipp.a tlibcrypto/libsgx_disp.a
+# The SGXSSL crypto backend was removed in 2.31; these two still clean up object
+# files left in a user's tree by a pre-2.31 build. Safe to delete once no one is
+# upgrading across that boundary in place (i.e. 2.34++).
+	@$(RM) -f tlibcrypto/sgxssl/*.o tlibcrypto/sgxssl/libsgx_tcrypto_sgxssl.a
 
 .PHONY: clean
 clean: clean_legacy

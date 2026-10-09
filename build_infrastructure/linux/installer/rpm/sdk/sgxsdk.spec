@@ -67,6 +67,23 @@ grep -v "^%{_install_path}" >> %{_specdir}/listfiles || :
 
 
 * @date@ Intel Confidential Computing Team <confidential.computing@intel.com> - @version@-1
+- Release v2.31
+  See https://github.com/intel/confidential-computing.sgx/releases/tag/sgx_2.31 for full release notes.
+
+- Key changes:
+  1. [BREAKING] Removed the OpenSSL/SGXSSL crypto build option (`USE_OPT_LIBS=0`),
+     deprecated in 2.30. Intel(R) IPP crypto - open source as the Intel(R)
+     Cryptography Primitives Library - is now the only `sgx_tcrypto` backend.
+     - No impact on the default build, nor on the `sgx_tcrypto` API/ABI or the
+       `sgx_tcrypto.h` header: they are unchanged, so enclave sources need no edits.
+     - Affects only builds that explicitly passed `USE_OPT_LIBS=0`; the flag now
+       aborts the build with a migration hint. `USE_OPT_LIBS=1` is still accepted.
+     - For OpenSSL's wider libcrypto inside an enclave, link the standalone
+       Intel(R) SGX SSL library (https://github.com/intel/intel-sgx-ssl) directly.
+       This is independent of how the SDK was built, coexists with the IPP-based
+       SDK, and is demonstrated by the SampleAttestedTLS sample.
+
+* Fri Jul 31 2026 Intel Confidential Computing Team <confidential.computing@intel.com> - 2.30.100.1-1
 - Release v2.30
   See https://github.com/intel/confidential-computing.sgx/releases/tag/sgx_2.30 for full release notes.
 

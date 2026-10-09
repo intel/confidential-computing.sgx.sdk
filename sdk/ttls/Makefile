@@ -12,14 +12,6 @@ OBJDIR := $(BUILD_DIR)/obj/ttls
 TLSNAME = sgx_ttls
 EDLFILE = $(TOP_DIR)/common/inc/$(TLSNAME).edl
 
-ifeq ($(DEBUG), 1)
-        SGXSSL_TLIB = sgx_tsgxssld
-        SGXSSL_TCRYPTO = sgx_tsgxssl_cryptod
-else
-        SGXSSL_TLIB = sgx_tsgxssl
-        SGXSSL_TCRYPTO = sgx_tsgxssl_crypto
-endif
-
 PREBUILT_OPENSSL_PATH ?= $(ROOT_DIR)/prebuilt/dcap/openssl
 CBOR_PATH = $(LINUX_EXTERNAL_DIR)/cbor
 CBOR_RELATIVE_PATH = ../../external/cbor

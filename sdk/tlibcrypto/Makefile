@@ -45,52 +45,16 @@ SGX_COMMON_CFLAGS += -DIPPCP_PREVIEW_ALL
 SHARED_OBJ_SRCS = tcrypto_version.cpp sgx_common_init_ipp.cpp
 SHARED_OBJ = $(addprefix $(OBJDIR)/, $(SHARED_OBJ_SRCS:.cpp=.o))
 
+# Doubled from the top-level guard so invoking this makefile directly with the
+# old USE_CRYPTO_LIB=0 bails out instead of quietly building IPP instead.
 ifeq ($(USE_CRYPTO_LIB), 0)
-# Build SGXSSL based sgx_tcrypto library
-ifeq ($(ARCH), x86_64)
-    OPENSSL_PACKAGE = $(LINUX_EXTERNAL_DIR)/sgxssl/Linux/package
-else
-    $(error SGXSSL doesn't support 32bit)
-endif #($(ARCH), x86_64)
-
-ifeq ($(MITIGATION-CVE-2020-0551), LOAD)
-    OPENSSL_LIBRARY_PATH := $(OPENSSL_PACKAGE)/lib64/cve_2020_0551_load
-else ifeq ($(MITIGATION-CVE-2020-0551), CF)
-    OPENSSL_LIBRARY_PATH := $(OPENSSL_PACKAGE)/lib64/cve_2020_0551_cf
-else
-    OPENSSL_LIBRARY_PATH := $(OPENSSL_PACKAGE)/lib64
+$(error ERROR: the SGXSSL/OpenSSL sgx_tcrypto backend (USE_CRYPTO_LIB=0, selected via USE_OPT_LIBS=0) was removed in 2.31; Intel(R) IPP crypto is the only implementation. For OpenSSL crypto inside an enclave, link the standalone Intel(R) SGX SSL library (https://github.com/intel/intel-sgx-ssl) into your enclave instead.)
 endif
 
-ifdef DEBUG
-    OpenSSL_Crypto_Library_Name := sgx_tsgxssl_cryptod
-    SGXSSL_Library_Name := sgx_tsgxssld
-    SGX_COMMON_CFLAGS += -O0
-else
-    OpenSSL_Crypto_Library_Name := sgx_tsgxssl_crypto
-    SGXSSL_Library_Name := sgx_tsgxssl
-endif
-
-PREPARE_SGXSSL := $(LINUX_EXTERNAL_DIR)/sgxssl/prepare_sgxssl.sh
-.PHONY: PREPARE_SGX_SSL
-PREPARE_SGX_SSL:
-	chmod 755 $(PREPARE_SGXSSL)
-	test -f $(OPENSSL_LIBRARY_PATH)/lib$(SGXSSL_Library_Name).a || MITIGATION=$(MITIGATION-CVE-2020-0551) $(PREPARE_SGXSSL)
-
-CFLAGS += $(CPPFLAGS) $(ENCLAVE_CFLAGS) $(SGX_COMMON_CFLAGS) -fno-exceptions -fPIC -Werror
-CPPFLAGS += -I$(OPENSSL_PACKAGE)/include -fPIC
-CXXFLAGS += -DUSE_SGXSSL
-SRCDIR := sgxssl
-
-LIB_NAME := libsgx_tcrypto_sgxssl.a
-
-else
-# Build IPP crypto based sgx_tcrypto library
 CFLAGS += $(CPPFLAGS) $(ENCLAVE_CFLAGS) $(SGX_COMMON_CFLAGS) -fno-exceptions -fPIC -Werror
 SRCDIR := ipp
 
 LIB_NAME := libsgx_tcrypto_ipp.a
-
-endif #($(USE_CRYPTO_LIB), 0)
 
 C_Files := $(wildcard ipp/ipp_disp/intel64/*.c)
 C_OBJS  := $(addprefix $(OBJDIR)/, $(notdir $(C_Files:.c=.o)))
@@ -101,9 +65,7 @@ OBJ := $(addprefix $(OBJDIR)/, $(notdir $(Cpp_Files:.cpp=.o)))
 OBJ := $(sort $(OBJ))
 
 vpath %.c ipp/ipp_disp/intel64
-# Search $(SRCDIR) first: many .cpp basenames exist in both ipp/ and sgxssl/,
-# so the selected crypto variant's sources must take precedence over the other.
-vpath %.cpp $(SRCDIR) ipp sgxssl
+vpath %.cpp $(SRCDIR)
 
 DISP_LIB_NAME := $(BUILD_DIR)/libsgx_disp.a
 
@@ -116,33 +78,25 @@ $(OBJDIR):
 $(BUILD_DIR):
 	@$(MKDIR) $@
 
-ifeq ($(USE_CRYPTO_LIB), 0)
-
-$(TARGET): PREPARE_SGX_SSL $(OBJ) $(SHARED_OBJ) | $(BUILD_DIR)
-	$(MKDIR) $(BUILD_DIR)/.libs
-	$(RM) $(BUILD_DIR)/.libs/*
-	cd $(BUILD_DIR)/.libs && \
-	$(AR) x $(OPENSSL_LIBRARY_PATH)/lib$(OpenSSL_Crypto_Library_Name).a && \
-	$(AR) x $(OPENSSL_LIBRARY_PATH)/lib$(SGXSSL_Library_Name).a
-	$(AR) rsD $(LIB_NAME) $(OBJ) $(SHARED_OBJ) $(BUILD_DIR)/.libs/*.o
-	$(CP) $(LIB_NAME) $@
-	$(RM) -r $(BUILD_DIR)/.libs
-else
-
 $(TARGET): $(OBJ) $(SHARED_OBJ) $(C_OBJS) | $(BUILD_DIR)
 	$(CP) $(IPP_LIBS_DIR)/libippcp.a $(LIB_NAME)
 	$(AR) rsD $(LIB_NAME) $(OBJ) $(SHARED_OBJ) $(C_OBJS)
 	$(CP) $(LIB_NAME) $@
 
+# The 'Makefile' prerequisite here and on the %.cpp rule below: ipp/ and the
+# removed sgxssl/ compiled many identically named sources into this same flat
+# OBJDIR, so without it an in-place rebuild over a pre-2.31 tree would silently
+# keep the stale SGXSSL objects. Needed on both rules - this explicit one
+# overrides the pattern rule for sgx_sha1.o, so it would not inherit it.
 # SHA1 is already deprecated, remove -Werror
-$(OBJDIR)/sgx_sha1.o: ipp/sgx_sha1.cpp | $(OBJDIR)
+$(OBJDIR)/sgx_sha1.o: ipp/sgx_sha1.cpp Makefile | $(OBJDIR)
 	$(CXX) -c $(filter-out -Werror,$(CXXFLAGS))  $(CPPFLAGS) $< -o $@
-endif #($(USE_CRYPTO_LIB), 0)
 
 $(DISP_LIB_NAME): $(C_OBJS) | $(BUILD_DIR)
 	$(AR) rsD $(DISP_LIB_NAME) $(C_OBJS)
 
-$(OBJDIR)/%.o: %.cpp | $(OBJDIR)
+# 'Makefile' prerequisite: see the rationale on the sgx_sha1.o rule above.
+$(OBJDIR)/%.o: %.cpp Makefile | $(OBJDIR)
 	$(CXX) -c $(CXXFLAGS) $(CPPFLAGS) $< -o $@
 
 $(OBJDIR)/%.o: %.c | $(OBJDIR)

@@ -408,28 +408,22 @@ ifeq ($(COVERAGE),1)
 endif
 ENCLAVE_ASFLAGS = $(MITIGATION_ASFLAGS)
 
-# We have below choices as to the crypto lib:
-#   crypto - SGXSSL (0), IPP crypto (1) [default]
-#
-# A macro 'USE_OPT_LIBS' selects the crypto library combination.
-# By default, build the SDK using optimized IPP crypto.
-#
-# LEGACY: USE_OPT_LIBS=2 and USE_OPT_LIBS=3 used to select the prebuilt,
-# closed-source "optimized" Intel string/math libraries (libirc / SVML /
-# Libm_ct); the last release that shipped them is 2.29.
-#
-# IPP + open sourced string + open sourced math
-USE_OPT_LIBS ?= 1
-USE_CRYPTO_LIB ?= 1
-
+# 'USE_OPT_LIBS' no longer selects anything -- Intel IPP crypto plus the
+# open-sourced string/math sources are the only build flavor. What remains is a
+# permanent guard so a stale command line fails loudly with a migration hint
+# rather than silently building something other than what was asked for.
 ifeq ($(USE_OPT_LIBS), 0)
-# SGXSSL + open sourced string + open sourced math
-    USE_CRYPTO_LIB := 0
-$(warning DEPRECATION: USE_OPT_LIBS=0 (SGXSSL crypto) is deprecated and planned to be removed in a future release; prefer USE_OPT_LIBS=1 (IPP - default).)
+$(error ERROR: USE_OPT_LIBS=0 (SGXSSL/OpenSSL crypto) was removed in 2.31. The SDK now always builds sgx_tcrypto against Intel(R) IPP crypto; the sgx_tcrypto API and header are unchanged, so no enclave source changes are needed -- just drop the flag. If you need OpenSSL's wider libcrypto inside an enclave, link the standalone Intel(R) SGX SSL library (https://github.com/intel/intel-sgx-ssl) into your enclave instead.)
 else ifneq ($(filter 2 3,$(USE_OPT_LIBS)),)
-$(error ERROR: USE_OPT_LIBS=$(USE_OPT_LIBS) (optimized string/math) was removed; the last release supporting it is 2.29. Use USE_OPT_LIBS=0 (SGXSSL) or USE_OPT_LIBS=1 (IPP - default).)
-else ifneq ($(USE_OPT_LIBS), 1)
-$(error ERROR: invalid USE_OPT_LIBS=$(USE_OPT_LIBS); valid values are 0 (SGXSSL) or 1 (IPP - default).)
+$(error ERROR: USE_OPT_LIBS=$(USE_OPT_LIBS) (optimized string/math) was removed; the last release supporting it is 2.29. Use USE_OPT_LIBS=1 (IPP - default).)
+else ifneq ($(origin USE_OPT_LIBS), undefined)
+# 'origin', not 'ifdef': an explicitly empty 'make USE_OPT_LIBS=' must still be
+# rejected, and ifdef treats an empty value as undefined. Reaching the test below
+# therefore means the user did set the variable -- an omitted flag never gets
+# here, so the build stays silent by default.
+ifneq ($(USE_OPT_LIBS), 1)
+$(error ERROR: invalid USE_OPT_LIBS=$(USE_OPT_LIBS); the only valid value is 1 (IPP - default).)
+endif
 endif
 
 

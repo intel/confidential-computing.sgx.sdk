@@ -62,9 +62,10 @@ make sdk_install_pkg    # produce the self-extracting installer (.bin)
   prepares `external/`.
 - Simulation mode (`SGX_MODE=SIM`) builds and runs without SGX hardware but offers
   **no** security guarantees — it's for development and CI smoke tests only.
-- Build flavors: `USE_OPT_LIBS` selects the crypto backend (Intel IPP by default;
-  the OpenSSL‑based SGXSSL path is legacy). The SDK also builds in several
-  CVE‑2020‑0551 mitigation flavors. See the build instructions for details.
+- Build flavors: the SDK builds in several CVE‑2020‑0551 mitigation flavors.
+  Intel IPP crypto is the only `sgx_tcrypto` backend — the OpenSSL‑based SGXSSL
+  flavor (`USE_OPT_LIBS=0`) was removed in 2.31. See the build instructions for
+  details.
 - Samples build against an installed SDK after `source <sdk>/environment`; a
   sample's `make && make run` is the quickest end‑to‑end smoke test. `SGX_MODE=SIM`
   exercises the flow without SGX hardware — hardware‑only paths can't be covered in
@@ -76,9 +77,9 @@ an enclave and the runtime to run one). CI builds the installer on push and pull
 request; CI artifacts are non‑production and exist only to validate the build.
 By default the build produces the installer using a pre‑built Intel IPP crypto
 library downloaded from https://download.01.org/intel-sgx/ (Intel's publishing
-venue for Intel® SGX, as noted in the README); it can also be configured to use the
-OpenSSL‑based SGXSSL path, or to compile IPP crypto from source (e.g. for
-reproducibility or to refresh the prebuilt).
+venue for Intel® SGX, as noted in the README); it can also be configured to
+compile IPP crypto from source (e.g. for reproducibility or to refresh the
+prebuilt).
 
 ## Contribution conventions
 

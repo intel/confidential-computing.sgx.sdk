@@ -15,7 +15,7 @@ tips:
 	@echo "     This \"make\" command will show tips only and make nothing."
 	@echo "     1. If you want to build Intel(R) SGX SDK with default configuration (with all mitigation modes for CVE-2020-0551), please take the following steps:"
 	@echo "        1) ensure that you have installed required tools described in README.md in same directory"
-	@echo "        2) enter the command: \"make sdk\"    Note: see README.md for supported build flavors (\$$USE_OPT_LIBS, \$$DEBUG); default is IPP (pre-built), release mode"
+	@echo "        2) enter the command: \"make sdk\"    Note: see README.md for supported build flavors (e.g. \$$DEBUG); default is release mode"
 	@echo "     2. If you want to build  Intel(R) SGX PSW enclave runtime components (uRTS, enclave_common libs), please take the following steps:"
 	@echo "        1) ensure that you have installed required tools described in README.md in same directory"
 	@echo "        2) enter the command: \"make enclave_runtime\""
@@ -31,7 +31,7 @@ tips:
 	@echo "        5) make [deb|rpm]         : build all the deb/rpm packages (libsgx-enclave-common, libsgx-urts, libsgx-headers, sgx-sdk(RPM-only))"
 	@echo "        6) make sdk_install_pkg_no_mitigation : generate Intel(R) SGX SDK install package without mitigation for CVE-2020-0551"
 	@echo "        7) make sdk_install_pkg               : generate Intel(R) SGX SDK install package with all mitigation modes for CVE-2020-0551"
-	@echo "        8) make sdk_install_pkg_from_source   : generate Intel(R) SGX SDK install package from source code including IPP Crypto and SGXSSL"
+	@echo "        8) make sdk_install_pkg_from_source   : generate Intel(R) SGX SDK install package from source code including IPP Crypto"
 	@echo "        9) make [deb|rpm]_enclave_runtime     : build the deb/rpm packages for enclave runtime components (uRTS, enclave_common libs)"
 	@echo "       10) make [deb|rpm]_libsgx_headers_pkg  : build the deb/rpm packages for libsgx-headers development package"
 	@echo "     ----------------------------------------------------------------"
@@ -77,7 +77,7 @@ dcap_prebuilts:
 	./build_infrastructure/download_prebuilt_dcap.sh
 
 sdk_no_mitigation:
-	$(MAKE) -C sdk/ USE_OPT_LIBS=$(USE_OPT_LIBS)
+	$(MAKE) -C sdk/
 
 sdk:
 	$(MAKE) -C sdk/ MODE=$(MODE) MITIGATION-CVE-2020-0551=LOAD

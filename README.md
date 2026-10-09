@@ -48,7 +48,12 @@ The Intel&reg; SGX SDK for Windows\* is published separately, through [NuGet](ht
 
 The [confidential-computing.sgx](https://github.com/intel/confidential-computing.sgx) project assembles this SDK repository with the Intel&reg; SGX PSW, packaging, and reproducibility tooling. See its [Quick Start](https://github.com/intel/confidential-computing.sgx#quick-start) for end-to-end stack bring-up and its [installation guidance](https://github.com/intel/confidential-computing.sgx#installation) when you need the full software stack rather than just the SDK.
 
-The [intel-sgx-ssl](https://github.com/intel/intel-sgx-ssl) project provides a full-strength general purpose cryptography library for Intel&reg; SGX enclave applications. It is based on the underlying OpenSSL* Open Source project. Intel&reg; SGX SDK provides a [build combination](#build-the-intel-sgx-sdk) to build out a SGXSSL-based SDK. Users can also use this cryptography library in SGX enclave applications separately.
+The [intel-sgx-ssl](https://github.com/intel/intel-sgx-ssl) project provides a full-strength general purpose cryptography library for Intel&reg; SGX enclave applications.
+It is based on the underlying OpenSSL* Open Source project.
+It is built and linked independently of this SDK — see [`SampleCode/SampleAttestedTLS`](SampleCode/SampleAttestedTLS) for a working example.
+
+> Up to 2.30 the SDK could also be built in a SGXSSL-backed flavor (`USE_OPT_LIBS=0`), which re-backed `sgx_tcrypto` with OpenSSL.
+> That [build combination was removed in 2.31](#build-the-intel-sgx-sdk); linking this project directly, as above, is the supported way to use OpenSSL crypto in an enclave.
 
 <a id="dcap-samples"></a>
 
@@ -212,33 +217,30 @@ Building
 
   | Variable | Default | Effect |
   |---|---|---|
-  | `USE_OPT_LIBS` | `1` | Crypto library choice (see below) |
+  | ~~`USE_OPT_LIBS`~~ | — | Crypto library choice. OBSOLETE - **Removed in 2.31** — see the note below |
   | `DEBUG` | `0` | Set to `1` to include debug symbols |
 
   <br>
 
-  `USE_OPT_LIBS` combinations:
-
-  - | Value | Crypto |
-    |---|---|
-    | `0` | SGXSSL *(:warning: this flavor is deprecated)* |
-    | `1` *(default)* | IPP |
-
-    To use a **non-default** crypto combination:
-    ```bash
-    make sdk USE_OPT_LIBS=0
-    ```
-    <!-- DOC_MAINTENANCE: Remove the USE_OPT_LIBS=2/3 note in the future, after a few release cycles (i.e., v2.32++) -->
-    > ℹ️ **Note:**
-    > `USE_OPT_LIBS=2` and `USE_OPT_LIBS=3` (using the prebuilt "optimized" Intel string/math libraries) have been **removed**.
-    > The last release to support them is [**2.29**](https://github.com/intel/confidential-computing.sgx/releases/tag/sgx_2.29).
-    > Passing either value now aborts the build with an error.
-    >
-    > Use `USE_OPT_LIBS=0` (SGXSSL) or `USE_OPT_LIBS=1` (IPP); both build the open-sourced string/math libraries.
-    >
-    > - **Caution:**  `USE_OPT_LIBS=0` flavor (OpenSSL-based) is **deprecated**.
-    >   Support is planned to be removed in an upcoming release.
-    >   Consider migrating to the default (IPP-based) variant.
+  <!-- DOC_MAINTENANCE: Remove the USE_OPT_LIBS note, and its struck-through row in the table above, in the future, after a few release cycles (i.e., v2.34++) -->
+  > ℹ️ **Note:**
+  > Selection of SDK library flavors (`USE_OPT_LIBS`) has been **removed** in [**2.31**](https://github.com/intel/confidential-computing.sgx/releases/tag/sgx_2.31).
+  > Passing a value other than `1` (default crypto backend, [Intel&reg; Cryptography Primitives Library](https://github.com/intel/cryptography-primitives)-based), aborts the build with a migration hint.
+  >
+  > Legacy options:
+  > - `USE_OPT_LIBS=2` / `=3` (the prebuilt "optimized" Intel string/math libraries) were dropped after [**2.29**](https://github.com/intel/confidential-computing.sgx/releases/tag/sgx_2.29).
+  > - `USE_OPT_LIBS=0` (the OpenSSL/SGXSSL `sgx_tcrypto` backend) was dropped in [**2.31**](https://github.com/intel/confidential-computing.sgx/releases/tag/sgx_2.31).
+  > <br>
+  >
+  > <details>
+  >
+  > <summary><b>Migrating off <code>USE_OPT_LIBS=0</code> (SGXSSL-based)</b></summary>
+  >
+  > - If `USE_OPT_LIBS=0` was used only to select the SGXSSL implementation of `sgx_tcrypto`, simply drop the flag and run `make sdk`.
+  >   The `sgx_tcrypto` API and `sgx_tcrypto.h` are unchanged, so no enclave source changes are required; only the backing implementation differs.
+  > - If OpenSSL's wider `libcrypto` is needed inside the enclave, build the standalone [intel/intel-sgx-ssl](https://github.com/intel/intel-sgx-ssl) project and link `libsgx_tsgxssl` + `libsgx_tsgxssl_crypto` into the enclave.
+  >   This is independent of how the SDK was built and coexists with the IPP-based SDK — see [`SampleCode/SampleAttestedTLS`](SampleCode/SampleAttestedTLS).
+  > </details>
 
 - To build without CVE-2020-0551 mitigations (single pass):
   ```bash

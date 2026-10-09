@@ -23,9 +23,10 @@ Top level make targets need to remain backward compatible.
   and parallel builds. Where `make preparation` is a prerequisite, try to detect that
   it hasn't run and emit a clear error rather than failing obscurely.
 - Respect the existing knobs instead of inventing parallel ones: `SGX_MODE`
-  (`HW`/`SIM`), `DEBUG`, `USE_OPT_LIBS` (Intel IPP by default; the OpenSSL‑based
-  SGXSSL path is legacy), and the `MITIGATION-CVE-2020-0551` flavors (`LOAD`, `CF`,
-  or unset).
+  (`HW`/`SIM`), `DEBUG`, and the `MITIGATION-CVE-2020-0551` flavors (`LOAD`, `CF`,
+  or unset). `USE_OPT_LIBS` is legacy and no longer selects anything: the
+  OpenSSL‑based (SGXSSL) SDK flavor was removed in 2.31, leaving Intel IPP crypto
+  as the only `sgx_tcrypto` backend.
 
 ## Mitigation flavors
 

@@ -53,4 +53,6 @@ Building and packaging are driven from the repository root — see [../README.md
 > Invoking the top-level `make preparation` target is required before the first build, to fetch prebuilts, initialize submodules, and apply patches.
 >
 
-Mitigation behavior is controlled by `MITIGATION-CVE-2020-0551`; SDK library/toolchain combinations are controlled by `USE_OPT_LIBS`; and installer packaging variants are exposed by top-level `sdk_install_pkg`, `sdk_install_pkg_no_mitigation`, and `sdk_install_pkg_from_source` targets. See [../README.md#build-the-intel-sgx-sdk](../README.md#build-the-intel-sgx-sdk) for details.
+Mitigation behavior is controlled by `MITIGATION-CVE-2020-0551`; installer packaging variants are exposed by top-level `sdk_install_pkg`, `sdk_install_pkg_no_mitigation`, and `sdk_install_pkg_from_source` targets. See [../README.md#build-the-intel-sgx-sdk](../README.md#build-the-intel-sgx-sdk) for details.
+
+`tlibcrypto` is backed by Intel&reg; IPP crypto. The alternative SGXSSL/OpenSSL backend (`USE_OPT_LIBS=0`) was removed in 2.31 — see [../README.md#build-the-intel-sgx-sdk](../README.md#build-the-intel-sgx-sdk) for the migration path.

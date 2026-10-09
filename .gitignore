@@ -46,10 +46,12 @@ as.ld.objdump.r4.tar.gz
 optimized_libs*.tar.gz
 prebuilt_dcap_*.tar.gz
 SHA256SUM_prebuilt_*.cfg
+# Still produced by SampleAttestedTLS/prepare_sgxssl.sh - keep indefinitely.
 check_sum_openssl.txt
+# Leftovers of the SGXSSL crypto backend removed in 2.31; only these two entries
+# are transitional and may be dropped in 2.34++.
 check_sum_sgxssl.txt
-external/sgxssl/*
-!external/sgxssl/prepare_sgxssl.sh
+external/sgxssl/
 
 # directory created when running reproducibility scripts
 build_infrastructure/linux/reproducibility/code_dir/

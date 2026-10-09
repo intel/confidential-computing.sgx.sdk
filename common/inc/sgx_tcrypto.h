@@ -587,8 +587,6 @@ extern "C" {
     * calls of the encryption/decryption process for that given stream.  However for
     * new or different datasets/streams, the same counter should not be reused, instead
     * initialize the counter for the new data set.
-    * Note: SGXSSL based version doesn't support user given ctr_inc_bits. It use OpenSSL's implementation
-    * which divide the counter block into two parts ([IV][counter])
     *
     * sgx_aes_ctr_encrypt
     *      Return: If source, key, counter, or destination pointer is NULL,
