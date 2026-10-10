@@ -6,7 +6,7 @@
 
 top_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 out_dir=$top_dir
-VERSION=2.30
+VERSION=2.31
 optlib_name=optimized_libs_${VERSION}.tar.gz
 binutils_file_name=as.ld.objdump.r4.tar.gz
 checksum_file=SHA256SUM_prebuilt_${VERSION}.cfg
