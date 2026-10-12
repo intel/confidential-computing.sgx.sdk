@@ -5,24 +5,9 @@ Subject: [PATCH] Cryptography Primitives for SGX.
 
 Signed-off-by: Juan del Cuvillo <juan.b.del.cuvillo@intel.com>
 ---
- CMakeLists.txt                     | 3 +++
  sources/cmake/linux/GNU8.2.0.cmake | 2 +-
- 2 files changed, 4 insertions(+), 1 deletion(-)
+ 1 file changed, 1 insertion(+), 1 deletion(-)
 
-diff --git a/CMakeLists.txt b/CMakeLists.txt
-index c862c98..6377b4e 100644
---- a/CMakeLists.txt
-+++ b/CMakeLists.txt
-@@ -20,6 +20,9 @@
- 
- cmake_minimum_required(VERSION 3.18)
- 
-+set(SGX_PROGRAM_SEARCH_PATH)
-+LIST(APPEND CMAKE_PROGRAM_PATH  "/usr/local/bin"  ${SGX_PROGRAM_SEARCH_PATH})
-+
- include("${CMAKE_CURRENT_SOURCE_DIR}/sources/cmake/ippcp-utils.cmake")
- ippcp_getlibversion("${CMAKE_CURRENT_SOURCE_DIR}/include/ippcpversion.h")
- if ((NOT DEFINED IPPCP_VERSION_MAJOR) OR
 diff --git a/sources/cmake/linux/GNU8.2.0.cmake b/sources/cmake/linux/GNU8.2.0.cmake
 index c00dedf..ac0ebe5 100644
 --- a/sources/cmake/linux/GNU8.2.0.cmake

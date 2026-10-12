@@ -37,12 +37,10 @@ external/ippcp_internal/inc/ippcpversion.h
 external/ippcp_internal/inc/ippversion.h
 external/ippcp_internal/inc/fips_cert.h
 external/ippcp_internal/license/
-external/toolset/
 redist.txt
 
 # Downloaded (prebuilts and sources)
 prebuilt/
-as.ld.objdump.r4.tar.gz
 optimized_libs*.tar.gz
 prebuilt_dcap_*.tar.gz
 SHA256SUM_prebuilt_*.cfg

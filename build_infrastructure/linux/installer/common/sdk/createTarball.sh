@@ -80,9 +80,8 @@ sed -i "s:@SDK_PKG_VERSION@:$SDK_PKG_VERSION:" ${INSTALL_PATH}/package/buildenv.
 # https://www.gnu.org/software/tar/manual/html_node/Reproducibility.html
 SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-$(git -C "${ROOT_DIR}" log -1 --format=%ct 2>/dev/null || echo 0)}"
 
-# --sort/--clamp-mtime need GNU tar >= 1.28. Every supported build OS ships newer
-# (Debian 10 has 1.30); guard so an older or non-GNU tar fails loud instead of
-# with an opaque "unrecognized option".
+# --sort/--clamp-mtime need GNU tar >= 1.28. Guard so an older or non-GNU tar
+# fails loud instead of with an opaque "unrecognized option".
 tar_version_line=$(tar --version 2>/dev/null | head -n1)
 tar_version=$(printf '%s\n' "${tar_version_line}" | grep -oE '[0-9]+\.[0-9]+' | head -n1)
 if [[ "${tar_version_line}" != *"GNU tar"* ]] || \

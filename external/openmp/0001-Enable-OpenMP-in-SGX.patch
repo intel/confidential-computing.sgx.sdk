@@ -15,7 +15,7 @@ Build knobs that carry no source (BUILD_SGX_OPENMP, LIBOMP_ENABLE_SHARED,
 LIBOMP_ENABLE_ASSERTIONS) are passed via -D from the SGX Makefile so this
 patch stays source-only and minimal.
 ---
- final/CMakeLists.txt                          |  7 +-
+ final/CMakeLists.txt                          |  4 +-
  final/cmake/DetectTestCompiler/CMakeLists.txt |  2 +-
  final/runtime/CMakeLists.txt                  |  6 +-
  .../runtime/cmake/LibompCheckLinkerFlag.cmake |  2 +-
@@ -42,7 +42,7 @@ patch stays source-only and minimal.
  final/runtime/src/sgx_stub.cpp                | 61 +++++++++++++++
  final/runtime/src/sgx_stub.h                  | 51 ++++++++++++
  final/runtime/src/z_Linux_util.cpp            | 77 ++++++++++++++++++-
- 27 files changed, 396 insertions(+), 21 deletions(-)
+ 27 files changed, 393 insertions(+), 21 deletions(-)
  create mode 100644 final/runtime/src/sgx_stub.cpp
  create mode 100644 final/runtime/src/sgx_stub.h
 
@@ -50,16 +50,13 @@ diff --git a/final/CMakeLists.txt b/final/CMakeLists.txt
 index 597eedc..1240260 100644
 --- a/final/CMakeLists.txt
 +++ b/final/CMakeLists.txt
-@@ -1,8 +1,11 @@
+@@ -1,8 +1,8 @@
 -cmake_minimum_required(VERSION 2.8 FATAL_ERROR)
 +cmake_minimum_required(VERSION 3.5 FATAL_ERROR)
  
  # Add cmake directory to search for custom cmake functions.
  set(CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/cmake ${CMAKE_MODULE_PATH})
  
-+set(SGX_PROGRAM_SEARCH_PATH)
-+LIST(APPEND CMAKE_PROGRAM_PATH  "/usr/local/bin/"  ${SGX_PROGRAM_SEARCH_PATH} ...)
-+
  # llvm/runtimes/ will set OPENMP_STANDALONE_BUILD.
  if (OPENMP_STANDALONE_BUILD OR "${CMAKE_SOURCE_DIR}" STREQUAL "${CMAKE_CURRENT_SOURCE_DIR}")
    set(OPENMP_STANDALONE_BUILD TRUE)

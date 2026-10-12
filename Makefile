@@ -6,7 +6,7 @@
 
 include buildenv.mk
 
-.PHONY: all tips preparation dcap_prebuilts sdk_no_mitigation sdk clean rebuild servtd_attest servtd_attest_preparation ipp sdk_install_pkg_no_mitigation sdk_install_pkg sdk_install_pkg_from_source
+.PHONY: all tips preparation dcap_prebuilts check_mitigation_toolchain sdk_no_mitigation sdk clean rebuild servtd_attest servtd_attest_preparation ipp sdk_install_pkg_no_mitigation sdk_install_pkg sdk_install_pkg_from_source
 
 all: tips
 
@@ -79,7 +79,11 @@ dcap_prebuilts:
 sdk_no_mitigation:
 	$(MAKE) -C sdk/
 
-sdk:
+check_mitigation_toolchain:
+	@./build_infrastructure/build-scripts/check-lvi-mitigation-toolchain.sh $(CC)
+	@./build_infrastructure/build-scripts/check-lvi-mitigation-toolchain.sh $(CXX)
+
+sdk: check_mitigation_toolchain
 	$(MAKE) -C sdk/ MODE=$(MODE) MITIGATION-CVE-2020-0551=LOAD
 	$(MAKE) -C sdk/ MODE=$(MODE) MITIGATION-CVE-2020-0551=CF
 	$(MAKE) -C sdk/ MODE=$(MODE)
@@ -105,7 +109,7 @@ servtd_attest_preparation:
 	./external/sgx-emm/create_symlink.sh
 	cd external/libcxxrt/libcxxrt_code && (git apply ../sgx_libcxxrt.patch >/dev/null 2>&1 || git apply ../sgx_libcxxrt.patch --check -R)
 
-ipp:
+ipp: check_mitigation_toolchain
 	@command -v nasm >/dev/null 2>&1 || (echo "nasm not found, please install nasm" && exit 1)
 	$(MAKE) -C external/ippcp_internal/ clean
 	$(MAKE) -C external/ippcp_internal/ MITIGATION-CVE-2020-0551=LOAD

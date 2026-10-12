@@ -34,8 +34,6 @@ SGX_OMP_CONFIG += -DLIBOMP_ENABLE_SHARED=FALSE      # static archive only (no .s
 SGX_OMP_CONFIG += -DLIBOMP_ENABLE_ASSERTIONS=FALSE  # no assert() (enclave has no stdio to report them)
 SGX_OMP_CONFIG += -DCMAKE_C_COMPILER_WORKS=TRUE -DCMAKE_CXX_COMPILER_WORKS=TRUE      # skip cmake's compiler probe (freestanding toolchain)
 SGX_OMP_CONFIG += -DCMAKE_CXX_FLAGS="$(patsubst -fpie, -fpic, $(ENCLAVE_CXXFLAGS))"  # enclave CXXFLAGS, PIC not PIE
-SGX_OMP_CONFIG += -DSGX_PROGRAM_SEARCH_PATH="$(EXT_BINUTILS_DIR)" # mitigated as/ld for the LVI flavors
-
 # Fetch/patch/stamp the source idempotently: set the inputs, then include the shared helper
 # (it defines CHECK_SOURCE/NEED_PATCH and the preparation/check_stale/apply_patch targets).
 PREP_SRC := $(OMP_DIR)
@@ -45,7 +43,7 @@ PREP_CLONE_URL := https://github.com/llvm-mirror/openmp.git
 PREP_CLONE_REF := svn-tags/RELEASE_801
 # Opt-in "<file>:<marker>": a marker the patch adds to a TRACKED file, so a stamp left behind
 # by a reverted checkout does not pass as "patched".
-PREP_PATCHED_PROBE := final/CMakeLists.txt:SGX_PROGRAM_SEARCH_PATH
+PREP_PATCHED_PROBE := final/runtime/CMakeLists.txt:BUILD_SGX_OPENMP
 include ../prepare_submodule.mk
 
 # Pin the default goal so reordering targets can't silently change what a bare `make` builds.

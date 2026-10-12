@@ -49,8 +49,7 @@ SGX_CBOR_CONFIG  = $(CBOR_CONFIG)
 SGX_CBOR_CONFIG += -DSANITIZE=OFF                                     # enclave is never sanitized (this later -D wins over the inherited one)
 SGX_CBOR_CONFIG += -DSGX_TRUSTED_CBOR=ON                              # opt into the patch's enclave-only block
 SGX_CBOR_CONFIG += -DCBOR_PRETTY_PRINTER=OFF                          # stdio-based describe isn't usable in-enclave
-SGX_CBOR_CONFIG += -DCMAKE_C_ENCLAVE_FLAGS="$(ENCLAVE_CFLAGS)"        # enclave CFLAGS the patch folds into CMAKE_C_FLAGS; carries the LVI -B$(BINUTILS_DIR)/-Wa,-mlfence-* mitigation for the C driver's assembler
-# No SGX_PROGRAM_SEARCH_PATH/CMAKE_PROGRAM_PATH: mitigated as/ld reach the C driver via -B above; only needed if libcbor gains an ASM/NASM language (direct find_program).
+SGX_CBOR_CONFIG += -DCMAKE_C_ENCLAVE_FLAGS="$(ENCLAVE_CFLAGS)"        # enclave CFLAGS the patch folds into CMAKE_C_FLAGS
 SGX_CBOR_CONFIG += -DSGX_CBOR_TLIBC_INC=$(abspath $(COMMON_DIR)/inc/tlibc)   # tlibc headers for the freestanding build
 SGX_CBOR_CONFIG += -DSGX_CBOR_COMMON_INC=$(abspath $(COMMON_DIR)/inc)        # SGX common headers
 

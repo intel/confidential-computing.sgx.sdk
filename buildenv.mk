@@ -321,15 +321,6 @@ else ifeq ($(MITIGATION-CVE-2020-0551), CF)
     MITIGATION_LIB_PATH := cve_2020_0551_cf
 endif
 
-ifneq ($(origin NIX_STORE), environment)
-BINUTILS_DIR ?= /usr/local/bin
-EXT_BINUTILS_DIR = $(ROOT_DIR)/external/toolset/$(DISTR_ID)$(DISTR_VER)
-ENC_LDFLAGS = -B$(BINUTILS_DIR)
-# enable -B option for all the build
-MITIGATION_CFLAGS += -B$(BINUTILS_DIR)
-endif
-
-
 ifeq ($(MITIGATION_C), 1)
 ifeq ($(MITIGATION_INDIRECT), 1)
     MITIGATION_CFLAGS += -mindirect-branch-register
@@ -407,7 +398,7 @@ ENCLAVE_CFLAGS   = -ffreestanding -nostdinc -fvisibility=hidden -fpie -fno-stric
 ENCLAVE_CXXFLAGS = $(ENCLAVE_CFLAGS) -nostdinc++
 # Enclaves cannot link libgcov, so --coverage never belongs here even when the
 # untrusted part of the same build is instrumented.
-ENCLAVE_LDFLAGS  = $(ENC_LDFLAGS) $(filter-out --coverage $(CET_LDFLAGS) $(BUILD_ID_LDFLAGS),$(COMMON_LDFLAGS)) -Wl,-Bstatic -Wl,-Bsymbolic -Wl,--no-undefined \
+ENCLAVE_LDFLAGS  = $(filter-out --coverage $(CET_LDFLAGS) $(BUILD_ID_LDFLAGS),$(COMMON_LDFLAGS)) -Wl,-Bstatic -Wl,-Bsymbolic -Wl,--no-undefined \
                    -Wl,-pie,-eenclave_entry -Wl,--export-dynamic  \
                    -Wl,--defsym,__ImageBase=0
 

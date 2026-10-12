@@ -7,7 +7,7 @@
 #   1) dockerignore matching differs slightly from gitignore; patterns without a slash match at any depth,
 #      but we often prefix with **/ to make “match anywhere” intent explicit;
 #   2) we ignore host-built *.a/*.so* outputs, but re-include the downloaded `make preparation` inputs
-#      (prebuilt/, external/toolset, ipp libs+headers, emm symlinks, cbor copy):
+#      (prebuilt/, ipp libs+headers, emm symlinks, cbor copy):
 #      the build COPYs a *prepared* tree and needs them.
 
 # VCS metadata and docs (not needed in the image)

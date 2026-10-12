@@ -125,7 +125,7 @@ The following Linux\* distributions are supported for both building and installi
 - SUSE Linux Enterprise Server\* (64-bit): 15 SP7, 16
 - Anolis\* OS (64-bit): 8.10
 - Azure\* Linux (64-bit): 3.0
-- Debian\* (64-bit): 10, 12, 13
+- Debian\* (64-bit): 12, 13
 
 
 Building
@@ -134,7 +134,7 @@ Building
 - Ensure that you have one of the [supported operating systems](#supported-operating-systems).
 
 - Use the following command(s) to install the required tools to build the Intel&reg; SGX SDK:
-  * On Debian 10, Debian 12, and Debian 13:
+  * On Debian 12 and Debian 13:
     ```bash
     sudo apt-get install build-essential ocaml ocamlbuild automake autoconf \
         libtool wget python3 libssl-dev git cmake perl
@@ -171,6 +171,19 @@ Building
     sudo update-alternatives --install /usr/bin/python python /usr/bin/python3 1
     ```
   > ℹ️ **Note:** To build the Intel&reg; SGX SDK, gcc 7.3+ and glibc 2.27+ are required.
+  > <br>
+  >
+  > <details>
+  >
+  > <summary><b>GNU <code>binutils</code> requirement</b></summary>
+  >
+  > Starting with version [**2.31**](https://github.com/intel/confidential-computing.sgx/releases/tag/sgx_2.31), the build no longer downloads the patched prebuilt GNU `binutils` toolset (`as`, `ld`, `objdump`, `ar`, `ranlib`, and `objcopy`).
+  > The toolchains supplied by all [supported operating systems](#supported-operating-systems) have been validated with the GNU assembler options (`-mlfence-after-load`, `-mlfence-before-indirect-branch`, and `-mlfence-before-ret`) required by the `CVE-2020-0551` mitigation builds.
+  > Before building the mitigation variants, `make` probes the compiler-selected assembler and reports an early configuration error if these options are unavailable.
+  >
+  > Debian 10 was the last supported platform that required the prebuilt toolset.
+  > The [last published package of patched GNU `binutils`](https://download.01.org/intel-sgx/sgx-linux/2.30.1/as.ld.objdump.r4.tar.gz) remains available for legacy operating systems.
+  > </details>
 
 - Clone this repository and prepare the submodules and prebuilt binaries:
   ```bash
@@ -195,13 +208,6 @@ Building
   > ```bash
   > make distclean
   > ```
-
-- *(Debian 10 only)* The system `binutils` on Debian 10 lack mitigation options support. Copy the patched tools downloaded by `make preparation` to `/usr/local/bin`:
-  ```bash
-  sudo cp external/toolset/debian10/* /usr/local/bin
-  ```
-  Repeat after any update to ensure the latest versions are used.
-
 
 ### Build the Intel&reg; SGX SDK
 > [!NOTE]
@@ -305,7 +311,7 @@ Before installing, ensure that:
 
 - Your system runs one of the [supported operating systems](#supported-operating-systems).
 - Install the runtime prerequisites for your distribution:
-  * On Debian 10, Debian 12, and Debian 13:
+  * On Debian 12 and Debian 13:
     ```bash
     sudo apt-get install build-essential python3
     sudo update-alternatives --install /usr/bin/python python /usr/bin/python3 1

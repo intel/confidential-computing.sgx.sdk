@@ -124,7 +124,7 @@ already matches surrounding code. Beyond that:
   (especially during refactors), but don't be blocked by surrounding code being
   dated, and expect that the author may reasonably decline. Target **C++17** for
   the SDK's own code; the supported toolchains go back to older distributions (see
-  the README's supported‑OS list, as old as Debian 10 at the time of this writing). A *downstream consumer* may
+  the README's supported‑OS list). A *downstream consumer* may
   compile the shipped headers at a newer standard, so those headers should still
   compile cleanly and degrade feature use gracefully.
 - **Internally modern, externally C.** Prefer modern, memory‑safe C++ in

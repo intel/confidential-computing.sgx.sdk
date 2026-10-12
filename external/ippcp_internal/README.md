@@ -7,18 +7,15 @@ The ippcp library is built based on the Intel(R) Cryptography Primitives Library
 # Build Instructions
 
 To build your own cryptographic library, complete the following steps:
-1. Download the prebuilt mitigation tools package.
-   Obtain `as.ld.objdump.{ver}.tar.gz` from [01.org](https://download.01.org/intel-sgx/latest/linux-latest/).
-   Extract the package and copy the tools into `/usr/local/bin`.
-2. Prepare the build environment.
+1. Prepare the build environment.
    Read the Cryptography Primitives Library [BUILD.md](https://github.com/intel/cryptography-primitives/blob/cryptography-primitives_2_3_0/BUILD.md) for environment requirements and setup instructions.
    Among other requirements, the Cryptography Primitives Library depends on NASM version 2.16.02, which is not available in the package repositories of some Linux distributions.
-3. Prepare the ipp-crypto source code.
+2. Prepare the ipp-crypto source code.
    Run the following command in the root directory:
    ```bash
    make preparation
    ```
-4. Build the ippcp library using the provided Makefile.
+3. Build the ippcp library using the provided Makefile.
     1. Build with All-Loads-Mitigation
     ```bash
        $ make MITIGATION-CVE-2020-0551=LOAD
