@@ -9,15 +9,16 @@
 # CHECK_SOURCE / NEED_PATCH and the prepare_code / check_stale / apply_patch targets, which the
 # including Makefile wires into its own build (e.g. `all: check_stale $(CHECK_SOURCE) $(NEED_PATCH) <build>`).
 #
-# One patched submodule per Makefile (cbor, openmp, libcxxrt). A multi-submodule consumer
-# (protobuf: protobuf_code + abseil-cpp) would need per-instance target names; not done here.
+# One patched submodule per include (cbor, openmp). For several in one Makefile, see
+# "Multiple submodules" below.
 #
 # Required:
 #   PREP_SRC            submodule dir (patch applied inside it as ../$(PREP_PATCH))
 #   PREP_PATCH          patch file in this dir
 #   PREP_PROBE          pristine file gating the fetch
 # Optional:
-#   PREP_STAMP          patch marker (default $(PREP_SRC)/.sgx_patched)
+#   PREP_STAMP          patch marker (default $(PREP_SRC)/.sgx_patched); must not be a file the
+#                       patch itself creates, or the stamp-lost recovery path can never match
 #   PREP_SUBMODULE_PATH repo-root path for messages (deduced from git otherwise)
 #   PREP_CLONE_URL      standalone clone fallback outside a git work tree; without it a
 #                       missing source hard-fails
@@ -26,17 +27,58 @@
 #                       ADDS to a TRACKED file it MODIFIES, relative to $(PREP_SRC)
 #   PREP_USE_LOCK       1 to flock the prep (default 1; set 0 to skip)
 #   PREP_LOCK_FILE      lock path when PREP_USE_LOCK=1
+#
+# Also defined: ensure_patched = check_stale + fetch/patch only if the gates say so (silent
+# no-op once stamped); the same thing a consumer's `all` lists by hand.
+#
+# Multiple submodules: set PREP_INSTANCES to a list of names and, per name <n>, the same
+# inputs suffixed _<n> (PREP_SRC_<n>, PREP_PATCH_<n>, PREP_PROBE_<n>, optional ones likewise).
+# Each instance runs this file as its own sub-make, so the single-instance logic below is
+# reused unchanged. Defines <t>_<n> per instance and <t> for all of them, for
+# t in ensure_patched / apply_patch / check_stale. Not defined in this mode: the parse-time
+# gates CHECK_SOURCE / NEED_PATCH; list ensure_patched (or ensure_patched_<n>) as the
+# prerequisite instead. Values are passed single-quoted, so they must not contain "'".
+
+# Captured before anything else can append to MAKEFILE_LIST.
+PREP_MK := $(abspath $(lastword $(MAKEFILE_LIST)))
+
+# OFFLINE_BUILD=1 forbids network fetch; local patch steps still run.
+OFFLINE_BUILD ?= 0
+# PREPARATION_FORCE_PATCH=1: reset $(PREP_SRC) and re-apply (the only path that discards work).
+PREPARATION_FORCE_PATCH ?= 0
+
+ifneq ($(strip $(PREP_INSTANCES)),)
+
+PREP_INSTANCE_VARS := SRC PATCH PROBE STAMP SUBMODULE_PATH CLONE_URL CLONE_REF PATCHED_PROBE USE_LOCK LOCK_FILE
+PREP_INSTANCE_TARGETS := ensure_patched apply_patch check_stale
+
+$(foreach n,$(PREP_INSTANCES),$(foreach v,SRC PATCH PROBE,$(if $(PREP_$(v)_$(n)),,\
+	$(error PREP_INSTANCES: instance '$(n)' needs PREP_$(v)_$(n)))))
+
+# PREP_INSTANCES= on the sub-make's command line selects the single-instance body there.
+prep_instance_args = PREP_INSTANCES= OFFLINE_BUILD=$(OFFLINE_BUILD) PREPARATION_FORCE_PATCH=$(PREPARATION_FORCE_PATCH) \
+	$(foreach v,$(PREP_INSTANCE_VARS),$(if $(PREP_$(v)_$(1)),'PREP_$(v)=$(PREP_$(v)_$(1))'))
+
+define prep_instance_rule
+$(1)_$(2):
+	+@$$(MAKE) --no-print-directory -f $$(PREP_MK) $(1) $$(call prep_instance_args,$(2))
+endef
+
+# Keep the includer's default goal: the rules below would otherwise become it when included
+# before the includer's first target.
+prep_saved_goal := $(.DEFAULT_GOAL)
+.PHONY: $(PREP_INSTANCE_TARGETS) $(foreach t,$(PREP_INSTANCE_TARGETS),$(addprefix $(t)_,$(PREP_INSTANCES)))
+$(foreach t,$(PREP_INSTANCE_TARGETS),$(eval $(t): $(addprefix $(t)_,$(PREP_INSTANCES))))
+$(foreach t,$(PREP_INSTANCE_TARGETS),$(foreach n,$(PREP_INSTANCES),$(eval $(call prep_instance_rule,$(t),$(n)))))
+.DEFAULT_GOAL := $(prep_saved_goal)
+
+else
 
 PREP_STAMP ?= $(PREP_SRC)/.sgx_patched
 PREP_USE_LOCK ?= 1
 PREP_LOCK_FILE ?= $(abspath ./.sgx_prepare.lock)
 # repo-root path to the submodule, for messages; deduced from the current git prefix if unset.
 PREP_SUBMODULE_PATH ?= $(shell git rev-parse --show-prefix 2>/dev/null)$(PREP_SRC)
-
-# OFFLINE_BUILD=1 forbids network fetch; local patch steps still run.
-OFFLINE_BUILD ?= 0
-# PREPARATION_FORCE_PATCH=1: reset $(PREP_SRC) and re-apply (the only path that discards work).
-PREPARATION_FORCE_PATCH ?= 0
 
 # Stamp id apply_patch writes: "<patch> <sha256> <rev>" (rev = submodule HEAD, else unknown);
 # rebuilt here so the gate matches the writer exactly. Gated on $(PREP_SRC)/.git existing: `git -C
@@ -127,7 +169,7 @@ PREP_WRITE_STAMP = \
 		echo "         $(PREP_PATCH) on every build instead of being skipped. Build is unaffected."; \
 	}
 
-.PHONY: prepare_code check_stale apply_patch
+.PHONY: prepare_code check_stale apply_patch ensure_patched
 
 # Fetch when absent: submodule update -f in a git work tree, else clone PREP_CLONE_URL if set,
 # else hard-fail. Drift of a present tree is left to check_stale.
@@ -237,3 +279,8 @@ apply_patch: $(CHECK_SOURCE)
 	$(PREP_MARKER_OK) || \
 		echo "       (NOTE: PREP_PATCHED_PROBE ($(PREP_PATCHED_PROBE)) does not match either. If the patch IS applied here, the marker is stale.)"; \
 	exit 1
+
+# Last, so it never becomes the default goal of an includer that does not pin one.
+ensure_patched: check_stale $(CHECK_SOURCE) $(NEED_PATCH)
+
+endif
