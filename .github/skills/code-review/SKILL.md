@@ -13,6 +13,10 @@ Start from [CONTRIBUTING.md](../../../CONTRIBUTING.md) and [SECURITY.md](../../.
 Consult those rather than guessing at architectural behaviour.
 This skill adds the review-specific judgement none of them cover.
 
+If a change touches the IPP source or version, its SGX patch, optimized prebuilt
+reference, generated dispatchers, or SGX API mappings, read and apply
+[the IPP upgrade review checklist](./references/ipp-upgrade.md).
+
 > If a branch matching `README*` exists in this repository, check it for a further `code-review` skill under `.github/skills/` and apply that as well.
 > It only adds to the guidance here.
 > Where there is no such branch, or it cannot be read, continue with this file alone — it is self-sufficient.
