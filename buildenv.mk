@@ -285,6 +285,18 @@ CXXFLAGS += $(COMMON_FLAGS)
 # Enable the security flags
 COMMON_LDFLAGS := -Wl,-z,relro,-z,now,-z,noexecstack
 
+# Stamp a .note.gnu.build-id into the untrusted binaries so a shipped library can
+# be tied back to the exact build it came from (coredump and debuginfo matching),
+# which the SDK's own make otherwise never emits - only the distro packaging path
+# adds one, so the same library ships identified as a .deb and anonymous here.
+# The style is pinned rather than left to the toolchain default: sha1 hashes the
+# output, so it stays identical across rebuilds of identical content, whereas a
+# uuid-style id is random and would break the reproducible build. Enclave links
+# filter this back out below - trusted code is shipped as static archives, which
+# have no link step to stamp, and an enclave's identity is its measurement.
+BUILD_ID_LDFLAGS := -Wl,--build-id=sha1
+COMMON_LDFLAGS   += $(BUILD_ID_LDFLAGS)
+
 # mitigation options
 MITIGATION_INDIRECT ?= 0
 MITIGATION_RET ?= 0
@@ -395,7 +407,7 @@ ENCLAVE_CFLAGS   = -ffreestanding -nostdinc -fvisibility=hidden -fpie -fno-stric
 ENCLAVE_CXXFLAGS = $(ENCLAVE_CFLAGS) -nostdinc++
 # Enclaves cannot link libgcov, so --coverage never belongs here even when the
 # untrusted part of the same build is instrumented.
-ENCLAVE_LDFLAGS  = $(ENC_LDFLAGS) $(filter-out --coverage $(CET_LDFLAGS),$(COMMON_LDFLAGS)) -Wl,-Bstatic -Wl,-Bsymbolic -Wl,--no-undefined \
+ENCLAVE_LDFLAGS  = $(ENC_LDFLAGS) $(filter-out --coverage $(CET_LDFLAGS) $(BUILD_ID_LDFLAGS),$(COMMON_LDFLAGS)) -Wl,-Bstatic -Wl,-Bsymbolic -Wl,--no-undefined \
                    -Wl,-pie,-eenclave_entry -Wl,--export-dynamic  \
                    -Wl,--defsym,__ImageBase=0
 
