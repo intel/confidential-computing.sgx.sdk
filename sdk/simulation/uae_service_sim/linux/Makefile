@@ -68,8 +68,10 @@ unittests:
 test:
 	+$(MAKE) -C test test
 
+# buildenv.mk folds CET_LDFLAGS into COMMON_LDFLAGS only when MITIGATION_RET is
+# not 1, so CET stays listed here to reach the mitigation flavors too.
 $(BUILD_DIR)/libsgx_%_sim.so: $(OBJ) -lrdrand | $(BUILD_DIR)
-	$(CXX) $(CXXFLAGS) $^ -shared $(LDUFLAGS) $(CET_LDFLAGS) -Wl,--version-script=$(TARGET_NAME:_sim.so=.lds) -Wl,--gc-sections $(EXTERNAL_LIB) -o $@
+	$(CXX) $(CXXFLAGS) $^ -shared $(CET_LDFLAGS) $(COMMON_LDFLAGS) -Wl,--version-script=$(TARGET_NAME:_sim.so=.lds) -Wl,--gc-sections $(EXTERNAL_LIB) -o $@
 
 # One-off suppress of deprecated API warnings (token-based launch control is deprecated but we want to leave behind hollow symbols for ABI compat)
 $(OBJDIR)/licensing_sim.o: ../licensing_sim.cpp | $(OBJDIR)
@@ -98,10 +100,10 @@ else
 endif
 
 $(BUILD_DIR)/libsgx_%_deploy.so: ../libsgx_%_deploy.c | $(BUILD_DIR)
-	$(CC) -I$(COMMON_DIR)/inc $(CET_FLAGS) $(CET_LDFLAGS) -fPIC -shared -Wl,-soname=$(TARGET_NAME:_deploy.so=.so.$(call get_major_version,$(call get_version_name,$(TARGET_NAME)))) $< -o $@
+	$(CC) -I$(COMMON_DIR)/inc $(CET_FLAGS) $(CET_LDFLAGS) $(COMMON_LDFLAGS) -fPIC -shared -Wl,-soname=$(TARGET_NAME:_deploy.so=.so.$(call get_major_version,$(call get_version_name,$(TARGET_NAME)))) $< -o $@
 
 $(BUILD_DIR)/libsgx_uae_service_deploy.so: $(wildcard ../*_deploy.c) | $(BUILD_DIR)
-	$(CC) -I$(COMMON_DIR)/inc $(CET_FLAGS) $(CET_LDFLAGS) -fPIC -shared -Wl,-soname=$(TARGET_NAME:_deploy.so=.so) $^ -o $@
+	$(CC) -I$(COMMON_DIR)/inc $(CET_FLAGS) $(CET_LDFLAGS) $(COMMON_LDFLAGS) -fPIC -shared -Wl,-soname=$(TARGET_NAME:_deploy.so=.so) $^ -o $@
 
 $(BUILD_DIR):
 	@$(MKDIR) $@
