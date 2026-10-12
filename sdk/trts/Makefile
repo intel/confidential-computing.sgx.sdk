@@ -17,11 +17,16 @@ CPPFLAGS += -I$(COMMON_DIR)/inc          \
             -I$(LINUX_SDK_DIR)/tlibcxx/include \
             -I$(LINUX_SDK_DIR)/pthread
 
+# Trusted code: the enclave flag sets from buildenv.mk extend the base ones here.
 CXXFLAGS += $(ENCLAVE_CXXFLAGS) \
             -Werror         \
             -fno-exceptions \
             -fno-rtti
 
+CFLAGS   += $(ENCLAVE_CFLAGS) \
+            -Werror
+
+# trts_nsp.cpp initialises the stack guard, so it builds without the stack protector.
 TCXXFLAGS := $(patsubst -fstack-protector%,-fno-stack-protector,$(CXXFLAGS))
 
 OBJS1 := init_enclave.o  \
@@ -38,8 +43,6 @@ OBJS1 := init_enclave.o  \
 
 OBJS2 := trts_nsp.o
 
-# FIXME: trusted code, but built with the untrusted $(CFLAGS) and an empty
-# $(TCFLAGS): no -ffreestanding/-nostdinc, no CVE-2020-0551. Pre-existing.
 OBJS3 := ctd.o # The CTD requires AVX2
 
 OBJS := $(addprefix $(OBJDIR)/, $(OBJS1) $(OBJS2) $(OBJS3))
@@ -58,7 +61,7 @@ $(addprefix $(OBJDIR)/, $(OBJS2)): $(OBJDIR)/%.o: %.cpp | $(OBJDIR)
 	$(CXX) -c $(TCXXFLAGS) $(CPPFLAGS) -fPIC $< -o $@
 
 $(addprefix $(OBJDIR)/, $(OBJS3)): $(OBJDIR)/%.o: %.c | $(OBJDIR)
-	$(CC) -mavx2 -O3 -masm=intel $(filter-out -O2,$(CFLAGS)) $(TCFLAGS) \
+	$(CC) -mavx2 -O3 -masm=intel $(filter-out -O2,$(CFLAGS)) \
 		-fPIC $(CPPFLAGS) -c $< -o $@
 
 $(OBJDIR):
