@@ -45,8 +45,13 @@ $(OBJDIR)/u_instructions.o: u_instructions.cpp | $(OBJDIR)
 $(LIBSESIMU_U): $(OBJDIR)/u_instructions.o $(OBJDIR)/enclave_mngr.o $(OBJ1)
 	$(AR) rcs $@ $^
 
-$(OBJ1):
+# make runs a multi-target rule's recipe once per target; keeping the recursion on
+# a single phony target builds linux/ once, not once per object.
+.PHONY: linux-objs
+linux-objs:
 	$(MAKE) -C linux
+
+$(OBJ1): linux-objs
 
 $(OBJDIR):
 	@$(MKDIR) $@

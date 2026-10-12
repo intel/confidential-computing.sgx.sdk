@@ -74,9 +74,12 @@ $(OBJDIR)/%.o: %.cpp | $(OBJDIR)
 .PHONY: all
 all: $(CPPRT)
 
+# File target, not phony: the copy reruns only when the source header changes.
+$(LIBUNWIND_DIR)/include/pthread_compat.h: linux/pthread_compat.h
+	$(CP) $< $@
+
 .PHONY: prepare-libunwind
-prepare-libunwind:
-	$(CP) linux/pthread_compat.h $(LIBUNWIND_DIR)/include
+prepare-libunwind: $(LIBUNWIND_DIR)/include/pthread_compat.h
 
 $(LIBCXXRT_LIB):
 	$(MAKE) -C $(LINUX_EXTERNAL_DIR)/libcxxrt
@@ -87,10 +90,11 @@ $(CPPRT): $(OBJS) $(LIBCXXRT_STAMP) prepare-libunwind libunwind | $(BUILD_DIR)
 	$(AR) rs $@ $(OBJS) $$LIBCXXRT_OBJ
 
 .PHONY: libunwind
+# autogen.sh/configure read pthread_compat.h, so the copy has to land first.
 # Fast path: once this variant's src/.libs/libunwind.a exists, skip autogen/configure
 # entirely and keep the incremental outputs intact. autogen.sh only runs on a cache
 # miss, i.e. the first build for this variant.
-libunwind:
+libunwind: prepare-libunwind
 	$(MKDIR) $(LIBUNWIND_BUILD)
 	test -f $(LIBUNWIND_LIB) || (cd $(LIBUNWIND_BUILD) && CFLAGS="$(CFLAGS)" $(LIBUNWIND_DIR)/autogen.sh)
 	$(MAKE) -C $(LIBUNWIND_BUILD) -j$(shell nproc)
