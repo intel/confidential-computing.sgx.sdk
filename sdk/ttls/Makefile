@@ -49,13 +49,10 @@ OBJ := $(addprefix $(OBJDIR)/, $(sort $(SRC:.cpp=.o)))
 OBJ_TDX := $(addprefix $(OBJDIR)/tdx_, $(sort $(SRC:.cpp=.o)))
 TLS_HEADER := $(OBJDIR)/$(TLSNAME)_t.h
 
-LIBSGX_CBOR = libsgx_cbor.a
-LIBCBOR = libcbor.a
-LIBSGX_CBOR_PATH = $(CBOR_OUT)/trusted/lib
-LIBCBOR_PATH = $(CBOR_OUT)/untrusted/lib
-CBOR_HEADER = cbor.h
-SGXCBOR_INCLUDE = $(CBOR_OUT)/trusted/include
-CBOR_INCLUDE = $(CBOR_OUT)/untrusted/include
+TRUSTED_CBOR_LIB = libsgx_cbor.a
+UNTRUSTED_CBOR_LIB = libcbor.a
+TRUSTED_CBOR_LIB_DIR = $(CBOR_OUT)/trusted/lib
+UNTRUSTED_CBOR_LIB_DIR = $(CBOR_OUT)/untrusted/lib
 
 LIBNAME := $(BUILD_DIR)/libsgx_ttls.a
 LIBNAME_TDX := $(BUILD_DIR)/libtdx_tls.a
@@ -75,30 +72,21 @@ $(TLS_HEADER): $(EDLFILE) $(EDGER8R) | $(OBJDIR)
 $(EDGER8R):
 	$(MAKE) -C $(EDGER8R_DIR)
 
-# The top-level cbor_untrusted node already delegates unconditionally, once per
-# build, so freshness is handled there. Guard here so that a parallel utls
-# sub-make cannot re-install cbor's headers and archives underneath us.
-cbor_trusted:
-	@if [ ! -f $(SGXCBOR_INCLUDE)/$(CBOR_HEADER) ] || [ ! -f $(LIBSGX_CBOR_PATH)/$(LIBSGX_CBOR) ]; then \
-		$(MAKE) -C $(CBOR_RELATIVE_PATH) cbor_trusted; \
-	fi
-
-cbor_untrusted:
-	@if [ ! -f $(CBOR_INCLUDE)/$(CBOR_HEADER) ] || [ ! -f $(LIBCBOR_PATH)/$(LIBCBOR) ]; then \
-		$(MAKE) -C $(CBOR_RELATIVE_PATH) cbor_untrusted; \
-	fi
+# cbor owns freshness: a no-op when current, and it locks any rebuild.
+cbor_trusted cbor_untrusted:
+	$(MAKE) -C $(CBOR_RELATIVE_PATH) $@
 
 $(LIBNAME): $(OBJ) | $(BUILD_DIR)
 	$(AR) rs $@ $(OBJ)
 	$(MKDIR) $(BUILD_DIR)/.libsgx_cbor
-	$(RM) $(BUILD_DIR)/.libsgx_cbor/* && cd $(BUILD_DIR)/.libsgx_cbor && $(AR) x $(LIBSGX_CBOR_PATH)/$(LIBSGX_CBOR)
+	$(RM) $(BUILD_DIR)/.libsgx_cbor/* && cd $(BUILD_DIR)/.libsgx_cbor && $(AR) x $(TRUSTED_CBOR_LIB_DIR)/$(TRUSTED_CBOR_LIB)
 	$(AR) rs $@ $(BUILD_DIR)/.libsgx_cbor/*.o
 	@$(RM) -r $(BUILD_DIR)/.libsgx_cbor
 
 $(LIBNAME_TDX): $(OBJ_TDX) | $(BUILD_DIR)
 	$(AR) rs $@ $(OBJ_TDX)
 	$(MKDIR) $(BUILD_DIR)/.tdx_cbor
-	$(RM) $(BUILD_DIR)/.tdx_cbor/* && cd $(BUILD_DIR)/.tdx_cbor && $(AR) x $(LIBCBOR_PATH)/$(LIBCBOR)
+	$(RM) $(BUILD_DIR)/.tdx_cbor/* && cd $(BUILD_DIR)/.tdx_cbor && $(AR) x $(UNTRUSTED_CBOR_LIB_DIR)/$(UNTRUSTED_CBOR_LIB)
 	$(AR) rs $@ $(BUILD_DIR)/.tdx_cbor/*.o
 	@$(RM) -r $(BUILD_DIR)/.tdx_cbor
 

@@ -16,8 +16,7 @@ CBOR_PATH = $(LINUX_EXTERNAL_DIR)/cbor
 # reaches both trees, not just the one make recurses into.
 CBOR_ROOT = $(CBOR_PATH)/build
 CBOR_OUT = $(CBOR_ROOT)/$(BUILD_VARIANT)
-LIBCBOR_PATH := $(CBOR_OUT)/untrusted/lib
-CBOR_INCLUDE := $(CBOR_OUT)/untrusted/include
+UNTRUSTED_CBOR_LIB_DIR := $(CBOR_OUT)/untrusted/lib
 
 INCLUDE += -I.
 INCLUDE += -I$(COMMON_DIR)                                              \
@@ -36,7 +35,7 @@ vpath %.cpp .. $(COMMON_DIR)/src $(CERT_UTIL_DIR)
 
 SRC :=  utls.cpp
 
-LIBCBOR := libcbor.a
+UNTRUSTED_CBOR_LIB := libcbor.a
 
 HOST_CERT_SRC := $(CERT_UTIL_DIR)/cert_verifier.cpp
 
@@ -47,8 +46,6 @@ OBJ := $(addprefix $(OBJDIR)/, $(SRC:.cpp=.o))
 CERT_OBJ := $(addprefix $(OBJDIR)/, $(notdir $(HOST_CERT_SRC:.cpp=.o)))
 
 LIBNAME  = $(BUILD_DIR)/libsgx_utls.a
-
-CBOR_HEADER := cbor.h
 
 $(OBJDIR):
 	@$(MKDIR) $@
@@ -62,7 +59,7 @@ all: $(LIBNAME)
 $(LIBNAME): $(OBJ) $(CERT_OBJ) | $(BUILD_DIR)
 	$(AR) rs $@ $(OBJ) $(CERT_OBJ)
 	$(MKDIR) $(BUILD_DIR)/.libcbor
-	$(RM) $(BUILD_DIR)/.libcbor/* && cd $(BUILD_DIR)/.libcbor && $(AR) x $(LIBCBOR_PATH)/$(LIBCBOR)
+	$(RM) $(BUILD_DIR)/.libcbor/* && cd $(BUILD_DIR)/.libcbor && $(AR) x $(UNTRUSTED_CBOR_LIB_DIR)/$(UNTRUSTED_CBOR_LIB)
 	$(AR) rs $@ $(BUILD_DIR)/.libcbor/*.o
 	@$(RM) -r $(BUILD_DIR)/.libcbor
 
@@ -74,11 +71,9 @@ $(OBJDIR)/%.o: $(CERT_UTIL_DIR)/%.cpp cbor_untrusted | $(OBJDIR)
 
 $(HOST_CERT_SRC): cbor_untrusted
 
-cbor_untrusted: 
-	# before build utls, check cbor untrusted  
-	@if [ ! -f $(CBOR_INCLUDE)/$(CBOR_HEADER) ] || [ ! -f $(LIBCBOR_PATH)/$(LIBCBOR) ]; then \
-		$(MAKE) -C $(CBOR_PATH) cbor_untrusted; \
-	fi
+# cbor owns freshness: a no-op when current, and it locks any rebuild.
+cbor_untrusted:
+	$(MAKE) -C $(CBOR_PATH) $@
 
 .PHONY: clean
 clean:
