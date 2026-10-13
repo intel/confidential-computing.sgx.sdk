@@ -54,6 +54,8 @@ The run scripts (`build_compose_run.sh`, `build_and_run_sample_docker.sh`) and `
 - `USE_AESM` — bring up / attach the AESM. Defaults to `1` when `QUOTE_PROVIDER` is out-of-process (`aesm_universal` / `dcap_aesm`), else `0`. Also required for the [legacy Launch Enclave driver](#legacy-launch-control-driver-and-kernel-for-sgx).
 - `AESM_QPL_LOG_LEVEL` — AESM-only debug aid: sets the QPL log level (`error` / `info`) in the sidecar's `aesmd.conf` to trace PCK-collateral fetches. Empty (default) keeps the package setting. Forwarded to the `aesm` image by `build_compose_run.sh` and `build_and_run_aesm_docker.sh`.
 
+Each run script also takes an optional build attempt count (e.g. `./build_compose_run.sh build 3`; default `1`, no retry). If a build fails with a BuildKit frontend crash (`frontend grpc server closed unexpectedly`), the remaining attempts use the daemon's built-in Dockerfile frontend in place of the `# syntax=` image (Docker Engine 23.0+).
+
 ## Dockerfile
 
 The [Dockerfile](Dockerfile) is multi-stage and **downloads** prebuilt SGX packages from 01.org (it never compiles the SDK/PSW). The run scripts drive it; the build-args below are for direct or advanced use.

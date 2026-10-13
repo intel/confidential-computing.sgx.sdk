@@ -24,13 +24,14 @@ sd_stage_local_artifacts && trap 'sd_cleanup_local_artifacts' EXIT INT TERM
 BUILD_TRIES=$(sd_tries "${1:-1}")
 
 build_aesm_image() {
+    sd_dockerfile |
     trace_run docker build --target aesm --build-arg https_proxy=$https_proxy \
                            --build-arg http_proxy=$http_proxy \
                            --build-arg QUOTE_PROVIDER="$QUOTE_PROVIDER" \
                            --build-arg INSTALL_DCAP_QPL="$INSTALL_DCAP_QPL" \
                            --build-arg COLLATERAL_PROVIDER="$COLLATERAL_PROVIDER" \
                            --build-arg AESM_QPL_LOG_LEVEL="$AESM_QPL_LOG_LEVEL" \
-                           $SGX_VERSION_ARG -t sgx_aesm -f ./Dockerfile ./
+                           $SGX_VERSION_ARG -t sgx_aesm -f - ./
 }
 sd_retry "$BUILD_TRIES" build_aesm_image
 

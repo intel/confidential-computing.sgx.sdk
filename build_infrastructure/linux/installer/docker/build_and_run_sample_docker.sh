@@ -28,6 +28,7 @@ esac
 BUILD_TRIES=$(sd_tries "${2:-1}")
 
 build_image() {
+    sd_dockerfile |
     trace_run docker build --target sample --build-arg https_proxy \
               --build-arg http_proxy \
               --build-arg SGX_MODE=$SGX_MODE \
@@ -38,7 +39,7 @@ build_image() {
               --build-arg INSTALL_DCAP_QVL="$INSTALL_DCAP_QVL" \
               --build-arg SAMPLE_EXTRA_RUNTIME_PACKAGES="$SAMPLE_EXTRA_RUNTIME_PACKAGES" \
               $SGX_VERSION_ARG \
-              -t sgx_sample -f ./Dockerfile ./
+              -t sgx_sample -f - ./
 }
 
 run_sample() {

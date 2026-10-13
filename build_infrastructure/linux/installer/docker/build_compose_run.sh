@@ -25,6 +25,7 @@ esac
 BUILD_TRIES=$(sd_tries "${2:-1}")
 
 build_sample_image() {
+    sd_dockerfile |
     trace_run docker build --target sample --build-arg https_proxy \
               --build-arg http_proxy \
               --build-arg SGX_MODE=$SGX_MODE \
@@ -35,17 +36,18 @@ build_sample_image() {
               --build-arg INSTALL_DCAP_QVL="$INSTALL_DCAP_QVL" \
               --build-arg SAMPLE_EXTRA_RUNTIME_PACKAGES="$SAMPLE_EXTRA_RUNTIME_PACKAGES" \
               $SGX_VERSION_ARG \
-              -t sgx_sample -f ./Dockerfile ./
+              -t sgx_sample -f - ./
 }
 
 build_aesm_image() {
+    sd_dockerfile |
     trace_run docker build --target aesm --build-arg https_proxy \
               --build-arg http_proxy \
               --build-arg QUOTE_PROVIDER="$QUOTE_PROVIDER" \
               --build-arg COLLATERAL_PROVIDER="$COLLATERAL_PROVIDER" \
               --build-arg INSTALL_DCAP_QPL="$INSTALL_DCAP_QPL" \
               --build-arg AESM_QPL_LOG_LEVEL="${AESM_QPL_LOG_LEVEL:-}" \
-              $SGX_VERSION_ARG -t sgx_aesm -f ./Dockerfile ./
+              $SGX_VERSION_ARG -t sgx_aesm -f - ./
 }
 
 build_images() {

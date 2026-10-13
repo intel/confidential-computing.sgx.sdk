@@ -12,8 +12,9 @@
 # Resolved outputs (in the sourcing shell): SGX_VERSION_ARG,
 # SGX_OVERRIDE_SDK_INSTALLER_PATH, SGX_OVERRIDE_LOCAL_REPO_TGZ_PATH,
 # SGX_OVERRIDE_LOCAL_PACKAGES_TGZ_PATH.
-# Provides: sd_die(), trace_run(), sd_tries(), sd_retry(), compose_cmd(), sd_gid(),
-# sd_group_add_flags(), sd_export_gid(), sd_stage_local_artifacts(), sd_cleanup_local_artifacts().
+# Provides: sd_die(), trace_run(), sd_tries(), sd_dockerfile(), sd_retry(), compose_cmd(),
+# sd_gid(), sd_group_add_flags(), sd_export_gid(), sd_stage_local_artifacts(),
+# sd_cleanup_local_artifacts().
 
 # Abort the sourcing script.
 sd_die() { printf 'ERROR: %s\n' "$*" >&2; return 1 2>/dev/null || exit 1; }
@@ -34,11 +35,22 @@ sd_tries() {
     esac
 }
 
+# Print the Dockerfile for `docker build -f -`. With SD_BUILTIN_FRONTEND=1 (set by sd_retry) its
+# `# syntax=` directive is commented out, so the daemon's built-in frontend parses it instead.
+sd_dockerfile() {
+    if [ "${SD_BUILTIN_FRONTEND:-0}" = 1 ]; then
+        sed '1s/^# *syntax *=/# [built-in frontend fallback] &/' ./Dockerfile
+    else
+        cat ./Dockerfile
+    fi
+}
+
 # Run a command with up to $1 total attempts (see sd_tries), returning success on the first that
 # succeeds and the last attempt's exit code otherwise. Waits SD_RETRY_BASE_DELAY seconds (default 2)
 # between attempts, doubling each time (capped at 30s, with jitter to desync concurrent jobs), so
 # transient failures (DinD daemon starting, registry hiccups) get time to recover. Detects BuildKit
-# frontend crashes and resets builder state before retry. Set SD_RETRY_BASE_DELAY=0 to disable sleep.
+# frontend crashes, resets builder state and switches to the built-in frontend (see sd_dockerfile)
+# before retry. Set SD_RETRY_BASE_DELAY=0 to disable sleep.
 # Wrap each build step individually so only the failed one is retried. Usage:
 #   sd_retry "$BUILD_TRIES" build_sample_image
 sd_retry() {
@@ -68,6 +80,13 @@ sd_retry() {
             # filters are unsupported. Never fatal (older Docker may lack `docker builder`).
             if ! docker builder prune --force --filter type=exec.cachemount --filter type=internal 2>/dev/null; then
                 docker builder prune --force 2>/dev/null || true
+            fi
+            # The `# syntax=` frontend runs in a gateway container that can keep crashing on
+            # docker-in-docker. From Engine 23 the built-in frontend parses this Dockerfile (heredocs),
+            # so use it for the rest of this script.
+            if [ "$(docker version --format '{{.Server.Version}}' 2>/dev/null | cut -d. -f1)" -ge 23 ] 2>/dev/null; then
+                echo "WARNING: switching to the daemon's built-in Dockerfile frontend" >&2
+                SD_BUILTIN_FRONTEND=1
             fi
         fi
         # Jitter the delay ±25% to desync concurrent jobs (POSIX sh has no $RANDOM; hash $$+attempt).

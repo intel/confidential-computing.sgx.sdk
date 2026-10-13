@@ -243,6 +243,12 @@ jobs:
           }
           echo "INFO: Docker Compose bootstrapped (${COMPOSE_VER})"
 
+      # ARC docker-in-docker runners can start the job before the daemon sidecar answers.
+      - name: Wait for the Docker daemon
+        run: |
+          timeout 180 sh -c 'until docker info >/dev/null 2>&1; do sleep 2; done' ||
+            { echo "::error::Docker daemon not reachable within 180s"; exit 1; }
+
       # Build stage: must succeed for every sample. Allow up to CI_BUILD_TRIES build attempts so a
       # transient network/registry hiccup pulling prebuilt SGX packages doesn't fail the job.
       - name: Build sample image(s)
