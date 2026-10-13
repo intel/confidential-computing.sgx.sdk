@@ -1,0 +1,8 @@
+# Artifacts produced by `make` in this directory (see ./Makefile). The per-variant
+# build_linux{,LOAD,CF}/ trees are ignored by the top-level .gitignore.
+#
+# The libcxxrt_code submodule is patched in place by sgx_libcxxrt.patch; its stamp
+# (libcxxrt_code/.sgx_patched) and the patch dirty the submodule working tree, not this repo.
+
+# flock marker for parallel-safe preparation (see ./Makefile); intentionally never unlinked.
+/.sgx_prepare.lock

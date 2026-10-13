@@ -1,37 +1,15 @@
 #
-# Copyright (C) 2025 Intel Corporation. All rights reserved.
-#
-# Redistribution and use in source and binary forms, with or without
-# modification, are permitted provided that the following conditions
-# are met:
-#
-#   * Redistributions of source code must retain the above copyright
-#     notice, this list of conditions and the following disclaimer.
-#   * Redistributions in binary form must reproduce the above copyright
-#     notice, this list of conditions and the following disclaimer in
-#     the documentation and/or other materials provided with the
-#     distribution.
-#   * Neither the name of Intel Corporation nor the names of its
-#     contributors may be used to endorse or promote products derived
-#     from this software without specific prior written permission.
-#
-# THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
-# "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
-# LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
-# A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
-# OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
-# SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
-# LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
-# DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
-# THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
-# (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-# OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-#
+# Copyright(c) 2025-2026 Intel Corporation
+# SPDX-License-Identifier: BSD-3-Clause
 #
 
 include ../../buildenv.mk
 
-SRCDIR   := libcxxrt_code/src
+# Patched libcxxrt source (git submodule; the superproject pins the commit). It is an untagged
+# upstream master commit, so there is no PREP_CLONE_URL fallback: outside a git work tree the
+# source has to be provided.
+LIBCXXRT_SRC := libcxxrt_code
+SRCDIR   := $(LIBCXXRT_SRC)/src
 # Variant-local object/archive tree; avoids reusing LOAD/CF objects in default.
 LIBCXXRT_BUILD := build_$(BUILD_VARIANT)
 OBJDIR   := $(LIBCXXRT_BUILD)/obj
@@ -71,6 +49,19 @@ OBJS := $(sort $(C_OBJS) $(CC_OBJS))
 vpath %.c $(SRCDIR)
 vpath %.cc $(SRCDIR)
 
+# Fetch/patch/stamp the source idempotently: set the inputs, then include the shared helper
+# (it defines CHECK_SOURCE/NEED_PATCH and the prepare_code/check_stale/apply_patch targets).
+PREP_SRC := $(LIBCXXRT_SRC)
+PREP_PATCH := sgx_libcxxrt.patch
+PREP_PROBE := $(SRCDIR)/exception.cc
+# Opt-in "<file>:<marker>": a marker the patch adds to a TRACKED file, so a stamp left behind
+# by a reverted checkout does not pass as "patched".
+PREP_PATCHED_PROBE := src/exception.cc:sgx_disable_print.h
+include ../prepare_submodule.mk
+
+# Pin the default goal so reordering targets can't silently change what a bare `make` builds.
+.DEFAULT_GOAL := all
+
 $(OBJDIR):
 	@$(MKDIR) $@
 
@@ -80,8 +71,20 @@ $(C_OBJS): $(OBJDIR)/%.o: %.c | $(OBJDIR)
 $(CC_OBJS): $(OBJDIR)/%.o: %.cc | $(OBJDIR)
 	$(CXX) -c $(CXXFLAGS) $(CPPFLAGS) $< -o $@
 
-.PHONY: all
-all: $(CPPRT)
+.PHONY: all preparation
+# The source lists above are globbed at parse time, and the patch adds src/sgx_disable_print.c.
+# If the tree still needs fetching or patching, do that first, then build in a fresh make that
+# globs the prepared tree. Once the tree is stamped, NEED_PATCH is empty and the build runs here.
+ifeq ($(NEED_PATCH),)
+all: check_stale $(CPPRT)
+else
+all: check_stale $(CHECK_SOURCE) $(NEED_PATCH)
+	+@$(MAKE) --no-print-directory $(CPPRT)
+endif
+
+# Fetch (if needed) and patch the source without building; the top-level `make preparation`
+# and `make servtd_attest_preparation` call this. Honors OFFLINE_BUILD.
+preparation: check_stale apply_patch
 
 $(CPPRT): $(OBJS)
 	$(AR) rs $@ $(OBJS)

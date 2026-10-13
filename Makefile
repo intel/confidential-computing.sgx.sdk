@@ -63,7 +63,8 @@ preparation: dcap_prebuilts
 	$(MAKE) -C external/cbor preparation
 	cd external/ippcp_internal/ipp-crypto && git apply ../0001-Cryptography-Primitives-for-SGX.patch > /dev/null 2>&1 || git apply ../0001-Cryptography-Primitives-for-SGX.patch --check -R
 	cd external/ippcp_internal/ipp-crypto && mkdir -p build
-	cd external/libcxxrt/libcxxrt_code && git apply ../sgx_libcxxrt.patch >/dev/null 2>&1 || git apply ../sgx_libcxxrt.patch --check -R
+# libcxxrt prep (patch libcxxrt_code in place) is self-contained in its own Makefile.
+	$(MAKE) -C external/libcxxrt preparation
 ifeq ($(USE_PREBUILT_IPP), yes)
 	./build_infrastructure/download_prebuilt.sh
 	@echo "Preparation finished. NOTE: prebuilt IPP Crypto libraries downloaded."
@@ -107,7 +108,7 @@ servtd_attest_preparation:
 # Only enable the download from git
 	git submodule update --init --recursive external/sgx-emm/emm_src external/libcxxrt/libcxxrt_code
 	./external/sgx-emm/create_symlink.sh
-	cd external/libcxxrt/libcxxrt_code && (git apply ../sgx_libcxxrt.patch >/dev/null 2>&1 || git apply ../sgx_libcxxrt.patch --check -R)
+	$(MAKE) -C external/libcxxrt preparation
 
 ipp: check_mitigation_toolchain
 	@command -v nasm >/dev/null 2>&1 || (echo "nasm not found, please install nasm" && exit 1)
