@@ -74,18 +74,19 @@ check_mitigation_toolchain:
 	@./build_infrastructure/build-scripts/check-lvi-mitigation-toolchain.sh $(CXX)
 
 sdk: check_mitigation_toolchain
-	$(MAKE) -C sdk/ MODE=$(MODE) MITIGATION-CVE-2020-0551=LOAD
-	$(MAKE) -C sdk/ MODE=$(MODE) MITIGATION-CVE-2020-0551=CF
+	$(MAKE) -C sdk/ MODE=$(MODE) MITIGATION-CVE-2020-0551=LOAD SKIP_MITIGATION_INDEPENDENT=1
+	$(MAKE) -C sdk/ MODE=$(MODE) MITIGATION-CVE-2020-0551=CF SKIP_MITIGATION_INDEPENDENT=1
 	$(MAKE) -C sdk/ MODE=$(MODE)
-# Builds the full sdk/ list 3x (LOAD, CF, default): the CVE-2020-0551 (LVI) mitigation
+# Builds sdk/ 3x (LOAD, CF, default): COMPONENTS in every pass, COMPONENTS_DEFAULT_ONLY in
+# the default pass only (see sdk/Makefile.source). The CVE-2020-0551 (LVI) mitigation
 # produces a different binary per variant for every enclave-side lib. No `clean` between
 # passes because each component compiles its objects into its own per-variant tree
 # (build/linux{,LOAD,CF}, build/<variant>/obj/..., and externals' build_<variant>/ dirs),
 # so no build tree is shared across variants. See BUILD_VARIANT in buildenv.mk.
-# Mitigation-independent targets (sim, untrusted, tools) are rebuilt every pass but
-# packaged only from the default pass. Pre-existing behavior, not something this
-# per-variant-tree work changes; skipping the redundant rebuilds for these targets
-# is a candidate for a follow-up optimization.
+# SKIP_MITIGATION_INDEPENDENT drops the simulation, untrusted, compat-shim and tool targets
+# from the LOAD and CF passes: none of their artifacts is in a per-variant BOM, so the
+# installer takes them only from the default pass and the earlier passes were building
+# them to be thrown away. See COMPONENTS_DEFAULT_ONLY in sdk/Makefile.source.
 
 servtd_attest:
 	@test -L common/inc/sgx_mm.h \

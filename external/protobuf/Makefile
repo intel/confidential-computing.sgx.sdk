@@ -39,9 +39,11 @@ PB_ROOT = ./build
 # LOAD/CF/default passes don't reuse each other's objects without a clean in between.
 PB_OUT = $(PB_ROOT)/$(BUILD_VARIANT)
 PB_BUILD = $(PB_OUT)/tlibPB
-# TODO(follow-up): sgx_protoc's flags don't vary by MITIGATION-CVE-2020-0551, so
-# building it once instead of per flavor would drop two redundant passes.
-PB_PROTOC_BUILD = $(PB_OUT)/protocPB
+# protoc is a host tool built from CET_FLAGS, CET_LDFLAGS and BUILD_ID_LDFLAGS alone --
+# nothing in its recipe varies by MITIGATION-CVE-2020-0551 -- and sdk/Makefile.source only
+# asks for it on the default pass, so its tree sits beside the per-flavor ones rather than
+# inside one.
+PB_PROTOC_BUILD = $(PB_ROOT)/protocPB
 LIBPB = $(PB_BUILD)/libprotobuf.a
 PROTOCPB = $(PB_PROTOC_BUILD)/protoc
 INCLUDEPB = $(PB_DIR)/src/google/protobuf
@@ -111,7 +113,7 @@ $(LIBPB): | ensure_patched
 # through COMMON_LDFLAGS, which this cmake-driven link never sees.
 ifeq ($(BUILD_PROTOC), 1)
 $(PROTOCPB): | ensure_patched
-	$(MKDIR) $(PB_OUT)
+	$(MKDIR) $(PB_ROOT)
 	cmake -S $(abspath $(PB_DIR)) -B $(PB_PROTOC_BUILD) -Dprotobuf_BUILD_TESTS=FALSE -DSGX=FALSE -DCMAKE_SKIP_RPATH=TRUE -DCMAKE_C_FLAGS="$(CET_FLAGS)" -DCMAKE_CXX_FLAGS="$(CET_FLAGS)" -DCMAKE_EXE_LINKER_FLAGS="$(CET_LDFLAGS) $(BUILD_ID_LDFLAGS)" && $(MAKE) -C $(PB_PROTOC_BUILD) protoc
 endif
 

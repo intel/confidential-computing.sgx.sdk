@@ -121,9 +121,14 @@ endef
 
 all: | $(BUILD_DIR) 
 	$(PCLVERBOSE)$(MAKE) $(PCL_LIB)
+	$(PCLVERBOSE)$(CP) $(PCL_LIB) $|
+# libsgx_pclsim.a is the simulation half. It is listed only in sdk_x64.txt, so the
+# installer takes it from the default pass and the LOAD/CF passes were building it
+# to be thrown away. See COMPONENTS_DEFAULT_ONLY in sdk/Makefile.source.
+ifneq ($(SKIP_MITIGATION_INDEPENDENT),1)
 	$(PCLVERBOSE)$(MAKE) $(PCL_SIM_LIB)
-	$(PCLVERBOSE)$(CP) $(PCL_LIB) $|	
-	$(PCLVERBOSE)$(CP) $(PCL_SIM_LIB) $|	
+	$(PCLVERBOSE)$(CP) $(PCL_SIM_LIB) $|
+endif
 
 $(BUILD_DIR):
 	$(PCLVERBOSE)$(MKDIR) $@

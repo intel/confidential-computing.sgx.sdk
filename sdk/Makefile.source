@@ -63,7 +63,7 @@ LIBTLIBC   := $(BUILD_DIR)/libsgx_tstdc.a
 LIBTCXX    := $(BUILD_DIR)/libsgx_tcxx.a
 LIBTSE     := $(BUILD_DIR)/libsgx_tservice.a
 
-# The top-level `sdk:` target rebuilds this whole list 3x (LOAD, CF, default). Only libs on
+# The top-level `sdk:` target builds COMPONENTS 3x (LOAD, CF, default). Only libs on
 # the production runtime path are CVE-2020-0551 (LVI) mitigation-sensitive, so only those are
 # built and packaged per variant; the rest are mitigation-independent and packaged only from
 # the default pass. The BOMs under linux/installer/common/sdk/BOMs/ are authoritative for what
@@ -72,10 +72,23 @@ LIBTSE     := $(BUILD_DIR)/libsgx_tservice.a
 # simulation, untrusted host-side, compat-shim, and tool targets). All three copies ship
 # side-by-side; each consumer links the one matching its own MITIGATION-CVE-2020-0551 flag.
 # (utls is untrusted-side but on the production path, so it is per-variant like ttls/tdx_tls.)
-# The mitigation-independent targets are still rebuilt every pass -- a future split of
-# `components` could build them once instead of 3x.
+COMPONENTS := tstdc tcxx tservice trts tcrypto tprotected_fs edger8r tcmalloc sgx_pcl \
+              sgx_tswitchless pthread openmp protobuf ttls utls tvl
+
+# Mitigation-independent targets. None of their artifacts appears in either per-variant BOM
+# (sdk_cve_2020_0551_{load,cf}.txt): what ships is taken from the default build/linux/ tree
+# (mostly via sdk_x64.txt; ptrace's sgx-gdb via sdk_base.txt; sample_crypto ships in no BOM),
+# so the LOAD/CF copies are built and then never packaged, and nothing in COMPONENTS takes
+# any of them as a prerequisite. The top-level `sdk:` target
+# therefore asks for them on the default pass only, via SKIP_MITIGATION_INDEPENDENT=1. Building
+# sdk/ directly still builds everything, so a standalone per-variant build is unchanged.
+# edger8r is deliberately NOT in this list: nine targets take it as a prerequisite and the
+# default pass runs last, so it has to be available during the LOAD and CF passes.
+COMPONENTS_DEFAULT_ONLY := uprotected_fs ptrace sample_crypto libcapable simulation \
+                           signtool sgx_encrypt sgx_uswitchless
+
 .PHONY: components
-components: tstdc tcxx tservice trts tcrypto tprotected_fs uprotected_fs ptrace sample_crypto libcapable simulation signtool edger8r tcmalloc sgx_pcl sgx_encrypt sgx_tswitchless sgx_uswitchless pthread openmp protobuf ttls utls tvl
+components: $(COMPONENTS) $(if $(filter 1,$(SKIP_MITIGATION_INDEPENDENT)),,$(COMPONENTS_DEFAULT_ONLY))
 
 # ---------------------------------------------------
 #  tstdc
