@@ -110,13 +110,28 @@ servtd_attest_preparation:
 	./external/sgx-emm/create_symlink.sh
 	$(MAKE) -C external/libcxxrt preparation
 
-ipp: check_mitigation_toolchain
+# Each flavour configures into its own build_<variant>/ and install_<variant>/
+# tree, so they cannot reuse each other's objects and no clean is needed between
+# them. They are separate targets rather than recipe lines because make only
+# parallelises prerequisites, so `make ipp -j` builds all three at once. Each is
+# also complete on its own (e.g. `make ipp-load` exports the headers and license
+# too); that shared export is atomic, so concurrent flavours cannot corrupt it.
+.PHONY: ipp ipp-prep ipp-load ipp-cf ipp-default
+ipp: ipp-load ipp-cf ipp-default
+
+ipp-prep: check_mitigation_toolchain
 	@command -v nasm >/dev/null 2>&1 || (echo "nasm not found, please install nasm" && exit 1)
-	$(MAKE) -C external/ippcp_internal/ clean
+	$(MAKE) -C external/ippcp_internal/ ensure_patched
+
+# Order-only: the submodule fetch/patch must complete before any flavour starts,
+# or parallel builds race on git.
+ipp-load: | ipp-prep
 	$(MAKE) -C external/ippcp_internal/ MITIGATION-CVE-2020-0551=LOAD
-	$(MAKE) -C external/ippcp_internal/ clean
+
+ipp-cf: | ipp-prep
 	$(MAKE) -C external/ippcp_internal/ MITIGATION-CVE-2020-0551=CF
-	$(MAKE) -C external/ippcp_internal/ clean
+
+ipp-default: | ipp-prep
 	$(MAKE) -C external/ippcp_internal/
 
 # Generate SE SDK Install package

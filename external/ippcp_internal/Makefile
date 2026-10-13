@@ -6,8 +6,13 @@
 include ../../buildenv.mk
 
 IPP_SOURCE = ipp-crypto
-INSTALL_DIR=install
-IPP_CONFIG = -Bbuild -DCMAKE_VERBOSE_MAKEFILE=on -DCMAKE_INSTALL_PREFIX=./$(INSTALL_DIR)
+# Per-variant trees (SUB_DIR is set below): the three mitigation flavours
+# differ in CMAKE_C_FLAGS as well as the assembler, so they cannot share one
+# build directory. Keeping them apart is what lets `make ipp` drop the clean
+# it used to need between passes.
+INSTALL_DIR=install_$(SUB_DIR)
+IPP_BUILD_DIR=build_$(SUB_DIR)
+IPP_CONFIG = -B$(IPP_BUILD_DIR) -DCMAKE_VERBOSE_MAKEFILE=on -DCMAKE_INSTALL_PREFIX=./$(INSTALL_DIR)
 # Turn off the build of Crypto Multi Buffer library
 IPP_CONFIG += -DNO_CRYPTO_MB:BOOL=TRUE
 # Ignore the CMAKE C/C++ compiler check to avoid conflicts with mitigation options
@@ -60,31 +65,76 @@ include ../prepare_submodule.mk
 .DEFAULT_GOAL := all
 
 .PHONY: all build_ipp disp preparation
+
+# ./inc and ./license are shared by every flavour (their content does not vary
+# by mitigation) and flavours may build concurrently, so each flavour stages the
+# final files in its own tree and renames them into place: a reader never sees a
+# partial or not-yet-patched header, and concurrent writers converge.
+EXPORT_STAGE = $(IPP_SOURCE)/$(INSTALL_DIR)/sgx_export
+
 all: build_ipp
 	# Copy the library, header files and license to the target folder
 	$(MKDIR) $(OUT_DIR)
 	$(CP) $(IPP_SOURCE)/$(INSTALL_DIR)/lib/intel64/libippcp.a $(OUT_DIR)
-	$(CP) $(IPP_SOURCE)/$(INSTALL_DIR)/include/* ./inc/
-	patch $(IPP_SOURCE)/$(INSTALL_DIR)/include/ippcp.h -i ./inc/ippcp21u12.patch -o ./inc/ippcp.h
-	$(MKDIR) license
-	$(CP) $(IPP_SOURCE)/LICENSE ./license/
+	$(RM) -rf $(EXPORT_STAGE)
+	$(MKDIR) $(EXPORT_STAGE)/inc $(EXPORT_STAGE)/license ./license
+	$(CP) $(IPP_SOURCE)/$(INSTALL_DIR)/include/* $(EXPORT_STAGE)/inc/
+	patch $(IPP_SOURCE)/$(INSTALL_DIR)/include/ippcp.h -i ./inc/ippcp21u12.patch -o $(EXPORT_STAGE)/inc/ippcp.h
+	$(CP) $(IPP_SOURCE)/LICENSE $(EXPORT_STAGE)/license/
+	mv -f $(EXPORT_STAGE)/inc/* ./inc/
+	mv -f $(EXPORT_STAGE)/license/* ./license/
+	$(RM) -rf $(EXPORT_STAGE)
+
+# Reconfigure only when the configure inputs change. Re-running cmake
+# regenerates the dispatcher sources and CPU-specific headers that every object
+# depends on, so an unconditional configure would turn every rebuild into a full
+# one now that the trees persist. The recorded command covers the flags and the
+# assembler wrapper; on any change the tree is reconfigured from scratch, as the
+# old clean-before-build flow did.
+IPP_CONFIGURE = $(PRE_CONFIG) cmake CMakeLists.txt $(IPP_CONFIG)
+IPP_CONFIGURE_ID = CC=$(CC) CXX=$(CXX) $(IPP_CONFIGURE)
+IPP_CONFIGURE_STAMP = $(IPP_BUILD_DIR)/sgx_configure.cmd
+
+# $(MAKE), not a literal make: GNU make only hands the jobserver to a recipe
+# line it recognises as recursive, so a literal `make` here silently ran the
+# whole IPP build at -j1 ("jobserver unavailable: using -j1"). make runs such
+# lines even under `make -n`, so configure stays on a line of its own and a dry
+# run only reports the build (the tree may not be configured yet).
+DRY_RUN := $(findstring n,$(firstword -$(MAKEFLAGS)))
 
 # Fetch (if needed) and patch the source without building; the top-level `make preparation`
 # calls this, like external/openmp and external/cbor. Honors OFFLINE_BUILD.
 preparation: check_stale apply_patch
 
-# ensure_patched fetches/patches only when the stamp says so (a silent no-op once stamped).
+# ensure_patched fetches/patches only when the stamp says so (a silent no-op once stamped),
+# under a flock, so concurrent flavour builds cannot race on the submodule.
 build_ipp: ensure_patched
-	cd $(IPP_SOURCE) && $(PRE_CONFIG) cmake CMakeLists.txt $(IPP_CONFIG) && cd build && make ippcp_s && make install
+	cd $(IPP_SOURCE) && \
+	if ! printf '%s\n' '$(subst ','\'',$(IPP_CONFIGURE_ID))' | cmp -s - $(IPP_CONFIGURE_STAMP); then \
+		$(RM) -rf $(IPP_BUILD_DIR) && \
+		$(IPP_CONFIGURE) && \
+		printf '%s\n' '$(subst ','\'',$(IPP_CONFIGURE_ID))' > $(IPP_CONFIGURE_STAMP); \
+	fi
+ifeq ($(DRY_RUN),)
+	cd $(IPP_SOURCE)/$(IPP_BUILD_DIR) && $(MAKE) ippcp_s
+# The install tree persists too: refresh it so it mirrors this build exactly.
+	$(RM) -rf $(IPP_SOURCE)/$(INSTALL_DIR)
+	cd $(IPP_SOURCE)/$(IPP_BUILD_DIR) && $(MAKE) install
+else
+	@echo "dry run: would build ippcp_s in $(IPP_SOURCE)/$(IPP_BUILD_DIR) and install it to $(IPP_SOURCE)/$(INSTALL_DIR)"
+endif
 
 disp: all
 	@echo Generating SGX dispatcher code
 	cd $(IPP_SOURCE)/tools/ipp_custom_library_tool_python && \
 		awk -F, '/IPPAPI\(/ {print $$2}' $(CURDIR)/inc/ippcp.h | awk '{print $$1}' > functions.txt && \
-		python3 clt.py -g -p ./ -ff functions.txt -arch intel64 -d sse42 avx2 avx512ifma -root ../../install --prefix sgx_disp_ && \
+		python3 clt.py -g -p ./ -ff functions.txt -arch intel64 -d sse42 avx2 avx512ifma -root ../../$(INSTALL_DIR) --prefix sgx_disp_ && \
 		./build_custom_library_intel64.sh 2> /dev/null && \
 		$(CP) custom_dispatcher/intel64/*.c $(CURDIR)/../../sdk/tlibcrypto/ipp/ipp_disp/intel64/
 
 .PHONY: clean
 clean:
-	$(RM) -rf $(IPP_SOURCE)/build/* $(IPP_SOURCE)/$(INSTALL_DIR)/*
+# build_*/install_* are the per-variant trees; build/ and install/ are the
+# pre-split layout (the source is now gated by the .sgx_patched stamp instead).
+	$(RM) -rf $(IPP_SOURCE)/build_* $(IPP_SOURCE)/install_*
+	$(RM) -rf $(IPP_SOURCE)/build $(IPP_SOURCE)/install

@@ -30,11 +30,14 @@ To build your own cryptographic library, complete the following steps:
        $ make
     ```
 After a successful build, the static library `libippcp.a` and header files are copied to the appropriate directory.
-Note: Run ```make clean``` before switching mitigation modes.
+Each mitigation mode builds in its own `ipp-crypto/build_<variant>` tree, so there is no need to run ```make clean``` before switching modes.
+To build all three modes at once (in parallel with `-j`), run ```make ipp``` in the root directory; ```make ipp-load```, ```make ipp-cf``` and ```make ipp-default``` build a single mode.
 
 # Reproducible Build
 
 For a reproducible CPL build, follow the instructions in [reproducibility README.md](../../build_infrastructure/linux/reproducibility/README.md) to generate the CPL prebuilt.
+
+Note when comparing against an older prebuilt: the build tree layout changed from a single shared `ipp-crypto/build/` to the per-variant `ipp-crypto/build_<variant>/`. nasm records the absolute path of each assembly source in an `STT_FILE` symbol, so libraries built with the two layouts differ in those path strings (and in the archive symbol-table offsets that shift with them), while all code, relocations and section contents are identical.
 
 # Generating SGX Dispatcher Code
 
@@ -53,7 +56,7 @@ $ awk -F\, '/IPPAPI\(/ {print $2}' ../../../inc/ippcp.h | awk '{print $1}' > fun
 ```
 3. Generate the dispatcher code using the Custom Library Tool
 ```bash
-$ python3 clt.py -g -p ./ -ff functions.txt -arch intel64 -d sse42 avx2 avx512ifma -root ../../install --prefix sgx_disp_
+$ python3 clt.py -g -p ./ -ff functions.txt -arch intel64 -d sse42 avx2 avx512ifma -root ../../install_no_mitigation --prefix sgx_disp_
 ```
 4. Verify that the dispatcher code was generated successfully
 ```bash
