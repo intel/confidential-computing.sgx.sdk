@@ -85,22 +85,58 @@ all: check_stale $(CHECK_SOURCE) $(NEED_PATCH) cbor_trusted cbor_untrusted
 # Fetch (if needed) and patch the source without building. Honors OFFLINE_BUILD.
 preparation: check_stale apply_patch
 
-# $(NEED_PATCH) is empty once stamped, else apply_patch (which pulls prepare_code) — the
-# edge forcing patch/fetch before either domain configures under `make -j`. cmake -B
-# makes the build dir itself.
-cbor_untrusted: $(NEED_PATCH)
-	@echo "GEN  =>  $(RAW_LIBCBOR)"
-# No -DSGX_TRUSTED_CBOR => the patch's enclave block stays inert => pristine libcbor.
-	@cmake -S $(abspath $(CBOR_SRC)) -B $(CBOR_BUILD) $(CBOR_CONFIG) -DCMAKE_INSTALL_PREFIX=$(abspath $(CBOR_DIR))
-	@$(MAKE) -C $(CBOR_BUILD)
-	@$(MAKE) -C $(CBOR_BUILD) install
+# libcbor inputs: src/ plus the top-level CMake files (tests/examples are off). The
+# trusted build also compiles against the SGX headers under $(COMMON_DIR)/inc.
+CBOR_INPUTS_FIND = find $(CBOR_SRC)/src $(CBOR_SRC)/CMakeModules $(CBOR_SRC)/CMakeLists.txt -type f 2>/dev/null
+SGX_CBOR_INPUTS_FIND = $(CBOR_INPUTS_FIND); find $(COMMON_DIR)/inc -type f -name '*.h' 2>/dev/null
+# Parse-time mtime prerequisites. Empty on a (re)patching run: it rebuilds anyway
+# (apply_patch is phony) and may delete a listed file, which make would reject.
+cbor_inputs = $(if $(NEED_PATCH),,$(shell $(1)))
 
-cbor_trusted: $(NEED_PATCH)
-	@echo "GEN  =>  $(SGX_LIBCBOR)"
+# Stamp of flags + input list, rewritten only on change: catches what mtimes miss (a
+# changed cmake flag, an added or deleted input). Sampled after patching.
+cbor_stamp = $(1)/.sgx_config
+# $(1) stamp, $(2) cmake flags, $(3) input-list command.
+cbor_write_stamp = new="$$(printf '%s\n' '$(subst ','\'',$(strip $(2)))'; { $(3); } | LC_ALL=C sort)"; \
+	[ "$$(cat $(1) 2>/dev/null)" = "$$new" ] || printf '%s\n' "$$new" > $(1)
+
+# A file in cmake's install manifest gone missing (or no manifest) forces a reinstall.
+cbor_manifest = $(shell cat $(1)/install_manifest.txt 2>/dev/null)
+cbor_install_incomplete = $(if $(call cbor_manifest,$(1)),$(filter-out $(wildcard $(call cbor_manifest,$(1))),$(call cbor_manifest,$(1))),missing)
+
+# $(1) build dir, $(2) cmake flags, $(3) install prefix, $(4) input-list command.
+# Locked: ttls and utls reach here from separate sub-makes. Re-stamping under the lock
+# keeps the stamp true to this build when differently-flagged runs race. touch: install
+# keeps cmake's whole-second mtime, which can trail an input edited in that second.
+cbor_build = @$(PREP_LOCK_PREAMBLE); \
+	cmake -S $(abspath $(CBOR_SRC)) -B $(1) $(2) -DCMAKE_INSTALL_PREFIX=$(abspath $(3)) && \
+	$(MAKE) -C $(1) && $(MAKE) -C $(1) install && \
+	{ $(call cbor_write_stamp,$(call cbor_stamp,$(1)),$(2),$(4)); } && touch $@
+
+.PHONY: cbor_force
+cbor_force:
+
+$(call cbor_stamp,$(CBOR_BUILD)): $(NEED_PATCH) cbor_force
+	@mkdir -p $(@D); $(call cbor_write_stamp,$@,$(CBOR_CONFIG),$(CBOR_INPUTS_FIND))
+
+$(call cbor_stamp,$(SGX_CBOR_BUILD)): $(NEED_PATCH) cbor_force
+	@mkdir -p $(@D); $(call cbor_write_stamp,$@,$(SGX_CBOR_CONFIG),$(SGX_CBOR_INPUTS_FIND))
+
+# Real file targets, so callers need no existence check. $(NEED_PATCH) (empty once
+# stamped) orders fetch/patch before either domain configures under `make -j`.
+$(RAW_LIBCBOR): $(NEED_PATCH) $(call cbor_inputs,$(CBOR_INPUTS_FIND)) $(call cbor_stamp,$(CBOR_BUILD)) $(if $(call cbor_install_incomplete,$(CBOR_BUILD)),cbor_force)
+	@echo "GEN  =>  $@"
+# No -DSGX_TRUSTED_CBOR => the patch's enclave block stays inert => pristine libcbor.
+	$(call cbor_build,$(CBOR_BUILD),$(CBOR_CONFIG),$(CBOR_DIR),$(CBOR_INPUTS_FIND))
+
+$(SGX_LIBCBOR): $(NEED_PATCH) $(call cbor_inputs,$(SGX_CBOR_INPUTS_FIND)) $(call cbor_stamp,$(SGX_CBOR_BUILD)) $(if $(call cbor_install_incomplete,$(SGX_CBOR_BUILD)),cbor_force)
+	@echo "GEN  =>  $@"
 # The patch sets OUTPUT_NAME=sgx_cbor under SGX_TRUSTED_CBOR, so this installs libsgx_cbor.a directly.
-	@cmake -S $(abspath $(CBOR_SRC)) -B $(SGX_CBOR_BUILD) $(SGX_CBOR_CONFIG) -DCMAKE_INSTALL_PREFIX=$(abspath $(SGX_CBOR_DIR))
-	@$(MAKE) -C $(SGX_CBOR_BUILD)
-	@$(MAKE) -C $(SGX_CBOR_BUILD) install
+	$(call cbor_build,$(SGX_CBOR_BUILD),$(SGX_CBOR_CONFIG),$(SGX_CBOR_DIR),$(SGX_CBOR_INPUTS_FIND))
+
+cbor_untrusted: $(RAW_LIBCBOR)
+
+cbor_trusted: $(SGX_LIBCBOR)
 
 .PHONY: clean_legacy
 # One-off: before the per-variant split these trees sat directly under build/.
