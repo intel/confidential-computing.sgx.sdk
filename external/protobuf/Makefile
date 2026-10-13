@@ -108,10 +108,12 @@ $(LIBPB): $(CHECK_SOURCE)
 # sgx_protoc is a shipped host tool (bin/), so it must carry CET like the other
 # host tools; pass the repo CET_FLAGS (compile) and CET_LDFLAGS (link, to force
 # the property past the linker's AND-merge). Both are empty on GCC < 8.
+# It also carries the deterministic build-id every other untrusted binary gets
+# through COMMON_LDFLAGS, which this cmake-driven link never sees.
 ifeq ($(BUILD_PROTOC), 1)
 $(PROTOCPB): $(CHECK_SOURCE)
 	$(MKDIR) $(PB_OUT)
-	cmake -S $(abspath $(PB_DIR)) -B $(PB_PROTOC_BUILD) -Dprotobuf_BUILD_TESTS=FALSE -DSGX=FALSE -DCMAKE_SKIP_RPATH=TRUE -DCMAKE_C_FLAGS="$(CET_FLAGS)" -DCMAKE_CXX_FLAGS="$(CET_FLAGS)" -DCMAKE_EXE_LINKER_FLAGS="$(CET_LDFLAGS)" && $(MAKE) -C $(PB_PROTOC_BUILD) protoc
+	cmake -S $(abspath $(PB_DIR)) -B $(PB_PROTOC_BUILD) -Dprotobuf_BUILD_TESTS=FALSE -DSGX=FALSE -DCMAKE_SKIP_RPATH=TRUE -DCMAKE_C_FLAGS="$(CET_FLAGS)" -DCMAKE_CXX_FLAGS="$(CET_FLAGS)" -DCMAKE_EXE_LINKER_FLAGS="$(CET_LDFLAGS) $(BUILD_ID_LDFLAGS)" && $(MAKE) -C $(PB_PROTOC_BUILD) protoc
 endif
 
 .PHONY: clean_legacy
