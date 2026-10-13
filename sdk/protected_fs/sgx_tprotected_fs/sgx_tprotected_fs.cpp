@@ -32,8 +32,13 @@
 #include "sgx_tprotected_fs.h"
 #include "sgx_tprotected_fs_t.h"
 #include "protected_fs_file.h"
+#include "se_cdefs.h"
 
 #include <errno.h>
+
+// add a version to tprotected_fs; every public entry point lives in this file,
+// so any enclave that links the library pulls in file_version.o through it.
+SGX_ACCESS_VERSION(tprotectedfs, 1)
 
 
 static SGX_FILE* sgx_fopen_internal(const char* filename, const char* mode, const sgx_key_128bit_t *auto_key, const sgx_key_128bit_t *kdk_key, const uint64_t cache_size)

@@ -31,11 +31,7 @@
 #define SGX_TCXX_LIB_VERSION            STRFILEVER  // anchored in cpprt/linux/gcc_personality_v0.c
 #define SGX_TCRYPTO_LIB_VERSION         STRFILEVER  // anchored in tlibcrypto/{ipp,sgxssl}/init_tcrypto_lib.cpp
 #define SGX_TSERVICE_LIB_VERSION        STRFILEVER  // anchored in selib/sgx_create_report.cpp and 3 siblings
-// Declared and compiled, but nothing references sgx_tprotectedfs_version, so
-// file_version.o is never pulled out of libsgx_tprotected_fs.a and no enclave
-// carries this marker. To level it up, add SGX_ACCESS_VERSION(tprotectedfs, 1)
-// to a file that is always linked.
-#define SGX_TPROTECTEDFS_LIB_VERSION    STRFILEVER
+#define SGX_TPROTECTEDFS_LIB_VERSION    STRFILEVER  // anchored in protected_fs/sgx_tprotected_fs/sgx_tprotected_fs.cpp
 #define SGX_CAPABLE_LIB_VERSION         STRFILEVER  // anchored in libcapable/linux/sgx_capable.cpp; exported from the .so
 #define SGX_PTRACE_LIB_VERSION          STRFILEVER  // anchored in ptrace_version.c; exported from the .so
 // Anchored in urts_version.cpp and present in libsgx_urts.so, but urts.lds
