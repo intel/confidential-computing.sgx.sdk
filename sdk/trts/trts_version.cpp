@@ -34,7 +34,7 @@
 
 #define __CONCAT(x, y) x/**/y
 
-#define SGX_TRTS_VERSION_STR  __CONCAT("SGX_TRTS_VERSION_", STRFILEVER)
+#define SGX_TRTS_VERSION_STR  __CONCAT("SGX_TRTS_VERSION_", SGX_TRTS_LIB_VERSION)
 
 #ifdef __cplusplus
 extern "C" {

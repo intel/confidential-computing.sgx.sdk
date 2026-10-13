@@ -33,7 +33,7 @@
 
 #define __CONCAT(x, y) x/**/y
 
-#define SGX_TCRYPTO_VERSION_STR  __CONCAT("SGX_TCRYPTO_VERSION_", STRFILEVER)
+#define SGX_TCRYPTO_VERSION_STR  __CONCAT("SGX_TCRYPTO_VERSION_", SGX_TCRYPTO_LIB_VERSION)
 
 #ifdef __cplusplus
 extern "C" {

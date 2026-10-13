@@ -35,7 +35,7 @@
 
 #define __CONCAT(x, y) x/**/y
 
-#define SGX_PTRACE_VERSION_STR  __CONCAT("SGX_PTRACE_VERSION_", STRFILEVER)
+#define SGX_PTRACE_VERSION_STR  __CONCAT("SGX_PTRACE_VERSION_", SGX_PTRACE_LIB_VERSION)
 
 __attribute__((visibility("default")))
 char sgx_ptrace_version[] = SGX_PTRACE_VERSION_STR;

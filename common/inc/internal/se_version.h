@@ -14,6 +14,41 @@
 //       for the compiled-in version numbers to be consistent w/ the package version numbers.
 //       The build system warns about the mismatch as stop-gap measure (ref: '$(warning ...)' entries in buildenv.mk)
 #define STRFILEVER STRFILEVER_DEFAULT
+
+// Per-component version for the sgx_<lib>_version marker each library embeds.
+// Every entry defaults to the SDK-wide STRFILEVER, so bumping STRFILEVER still
+// moves all of them at once; pinning one here lets a component that did not
+// actually change keep its marker (and its own archive bytes) across an SDK
+// bump. An enclave's bytes stay stable only if every marker it embeds does.
+//
+// A marker only reaches a linked enclave when some other object in the same
+// archive references it -- that is what SGX_ACCESS_VERSION (se_cdefs.h) is for.
+// The enclave link does not use --gc-sections, so this is static archive member
+// selection rather than garbage collection: an unreferenced <lib>_version.o is
+// never pulled out of the .a in the first place.
+#define SGX_TRTS_LIB_VERSION            STRFILEVER  // anchored in trts.cpp
+#define SGX_TSTDC_LIB_VERSION           STRFILEVER  // anchored in tlibc/string/se_string_init.c
+#define SGX_TCXX_LIB_VERSION            STRFILEVER  // anchored in cpprt/linux/gcc_personality_v0.c
+#define SGX_TCRYPTO_LIB_VERSION         STRFILEVER  // anchored in tlibcrypto/{ipp,sgxssl}/init_tcrypto_lib.cpp
+#define SGX_TSERVICE_LIB_VERSION        STRFILEVER  // anchored in selib/sgx_create_report.cpp and 3 siblings
+// Declared and compiled, but nothing references sgx_tprotectedfs_version, so
+// file_version.o is never pulled out of libsgx_tprotected_fs.a and no enclave
+// carries this marker. To level it up, add SGX_ACCESS_VERSION(tprotectedfs, 1)
+// to a file that is always linked.
+#define SGX_TPROTECTEDFS_LIB_VERSION    STRFILEVER
+#define SGX_CAPABLE_LIB_VERSION         STRFILEVER  // anchored in libcapable/linux/sgx_capable.cpp; exported from the .so
+#define SGX_PTRACE_LIB_VERSION          STRFILEVER  // anchored in ptrace_version.c; exported from the .so
+// Anchored in urts_version.cpp and present in libsgx_urts.so, but urts.lds
+// lists only the public API under global:, so the symbol stays local: readable
+// with strings/nm, not via dlsym. The .so is also linked with --gc-sections;
+// the SGX_ACCESS_VERSION destructor is what keeps it from being collected.
+#define SGX_URTS_LIB_VERSION            STRFILEVER
+
+// Trusted libraries that currently ship no marker at all, should one ever be
+// wanted: tswitchless, pthread, omp, tcmalloc, pcl, protobuf, ttls, dcap_tvl,
+// tdx_tls, ossl_fips, tsetjmp, tsafecrt, tmm_rsrv. (utls is untrusted-side but
+// on the production path, and is likewise unmarked.)
+
 #define SDK_MAJOR_VERSION       2
 #define SDK_MINOR_VERSION       31
 #define SDK_REVISION_VERSION    100
