@@ -1,0 +1,6 @@
+# The ipp-crypto submodule is patched in place by 0001-Cryptography-Primitives-for-SGX.patch;
+# its stamp (ipp-crypto/.sgx_patched) and the patch dirty the submodule working tree, not this
+# repo. The exported headers, libs and license are ignored in the top-level .gitignore.
+
+# flock marker for parallel-safe preparation (see ./Makefile); intentionally never unlinked.
+/.sgx_prepare.lock

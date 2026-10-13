@@ -36,15 +36,30 @@ else ifeq ($(MITIGATION-CVE-2020-0551), CF)
 endif
 OUT_DIR = lib/linux/$(ARCH)/$(SUB_DIR)/
 
-CHECK_SOURCE :=
-# For reproducibility build in docker, the code should be
-# prepared before build. So skip the code check to avoid
-# triggering network request
-ifneq ($(origin NIX_STORE), environment)
-CHECK_SOURCE:= $(IPP_SOURCE)/build
+# The reproducible (NIX) build prepares the source before entering the container, so it
+# must never reach the network from here: a missing source fails with a clear error instead.
+ifeq ($(origin NIX_STORE), environment)
+OFFLINE_BUILD := 1
 endif
 
-.PHONY: all build_ipp disp
+# Fetch/patch/stamp the source idempotently: set the inputs, then include the shared helper
+# (it defines CHECK_SOURCE/NEED_PATCH and the prepare_code/check_stale/apply_patch targets).
+PREP_SRC := $(IPP_SOURCE)
+PREP_PATCH := 0001-Cryptography-Primitives-for-SGX.patch
+PREP_PROBE := $(IPP_SOURCE)/CMakeLists.txt
+PREP_CLONE_URL := https://github.com/intel/cryptography-primitives.git
+# The tag the superproject gitlink pins (the same-named cryptography-primitives_2_3_0 branch
+# has moved past it).
+PREP_CLONE_REF := v2.3.0
+# Opt-in "<file>:<marker>": a marker the patch adds to a TRACKED file, so a stamp left behind
+# by a reverted checkout does not pass as "patched".
+PREP_PATCHED_PROBE := sources/cmake/linux/GNU8.2.0.cmake:-Wno-stringop-overflow
+include ../prepare_submodule.mk
+
+# Pin the default goal so reordering targets can't silently change what a bare `make` builds.
+.DEFAULT_GOAL := all
+
+.PHONY: all build_ipp disp preparation
 all: build_ipp
 	# Copy the library, header files and license to the target folder
 	$(MKDIR) $(OUT_DIR)
@@ -54,18 +69,13 @@ all: build_ipp
 	$(MKDIR) license
 	$(CP) $(IPP_SOURCE)/LICENSE ./license/
 
-build_ipp: $(CHECK_SOURCE)
-	cd $(IPP_SOURCE) && $(PRE_CONFIG) cmake CMakeLists.txt $(IPP_CONFIG) && cd build && make ippcp_s && make install
+# Fetch (if needed) and patch the source without building; the top-level `make preparation`
+# calls this, like external/openmp and external/cbor. Honors OFFLINE_BUILD.
+preparation: check_stale apply_patch
 
-$(IPP_SOURCE)/build:
-ifeq ($(shell git rev-parse --is-inside-work-tree), true)
-	git submodule update -f --init --recursive --remote -- $(IPP_SOURCE)
-else
-	$(RM) -rf $(IPP_SOURCE)
-	git clone -b cryptography-primitives_2_3_0 https://github.com/intel/cryptography-primitives --depth 1 $(IPP_SOURCE)
-endif
-	cd $(IPP_SOURCE) && git apply ../0001-Cryptography-Primitives-for-SGX.patch
-	mkdir -p $(IPP_SOURCE)/build $(IPP_SOURCE)/$(INSTALL_DIR)
+# ensure_patched fetches/patches only when the stamp says so (a silent no-op once stamped).
+build_ipp: ensure_patched
+	cd $(IPP_SOURCE) && $(PRE_CONFIG) cmake CMakeLists.txt $(IPP_CONFIG) && cd build && make ippcp_s && make install
 
 disp: all
 	@echo Generating SGX dispatcher code

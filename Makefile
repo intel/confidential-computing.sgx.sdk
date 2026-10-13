@@ -61,8 +61,8 @@ preparation: dcap_prebuilts
 	./external/sgx-emm/create_symlink.sh
 # cbor prep (patch libcbor in place) is self-contained in its own Makefile; archives build later during 'make sdk'.
 	$(MAKE) -C external/cbor preparation
-	cd external/ippcp_internal/ipp-crypto && git apply ../0001-Cryptography-Primitives-for-SGX.patch > /dev/null 2>&1 || git apply ../0001-Cryptography-Primitives-for-SGX.patch --check -R
-	cd external/ippcp_internal/ipp-crypto && mkdir -p build
+# ipp-crypto prep (patch in place) is self-contained in its own Makefile; built only by 'make ipp'.
+	$(MAKE) -C external/ippcp_internal preparation
 # libcxxrt prep (patch libcxxrt_code in place) is self-contained in its own Makefile.
 	$(MAKE) -C external/libcxxrt preparation
 ifeq ($(USE_PREBUILT_IPP), yes)
