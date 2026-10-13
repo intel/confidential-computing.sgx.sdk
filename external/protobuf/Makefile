@@ -60,10 +60,23 @@ PB_CONFIG += -DCMAKE_CXX_STANDARD=17
 ENC_CXXFLAGS = $(patsubst -fpie, -fpic, $(ENCLAVE_CXXFLAGS))
 PB_CONFIG += -DCMAKE_CXX_FLAGS="$(ENC_CXXFLAGS)"
 
-CHECK_SOURCE :=
-ifeq ("$(wildcard $(PB_DIR)/src)", "")
-CHECK_SOURCE := protobuf_code
-endif
+# Idempotent fetch/patch/stamp of both submodules via the shared helper's multi-instance mode;
+# it defines ensure_patched / apply_patch / check_stale for both (and _pb / _absl for each).
+PREP_INSTANCES := pb absl
+PREP_SRC_pb := $(PB_DIR)
+PREP_PATCH_pb := sgx_protobuf.patch
+PREP_PROBE_pb := $(PB_DIR)/CMakeLists.txt
+PREP_PATCHED_PROBE_pb := CMakeLists.txt:add_definitions(-DPB_ENABLE_SGX)
+# Current protobuf and current patch use Abseil with tag 20250512.1. Its default stamp,
+# abseil-cpp/.sgx_patched, is also what the patched protobuf CMake checks before configuring.
+PREP_SRC_absl := $(ABSEIL_DIR)
+PREP_PATCH_absl := sgx_abseil.patch
+PREP_PROBE_absl := $(ABSEIL_DIR)/CMakeLists.txt
+PREP_PATCHED_PROBE_absl := absl/base/config.h:PB_ENABLE_SGX
+include ../prepare_submodule.mk
+
+# Pin the default goal so reordering targets can't silently change what a bare `make` builds.
+.DEFAULT_GOAL := all
 
 .PHONY: all
 ifeq ($(BUILD_PROTOC), 1)
@@ -81,28 +94,14 @@ endif
 $(BUILD_DIR):
 	@$(MKDIR) $@
 
-# TODO refactor to remove duplication with the main Makefile.
-# The main Makefile should call this target instead.
-.PHONY: protobuf_code
-protobuf_code:
-	# Current protobuf and current patch uses Abseil with tag 20250512.1.
-	$(RM) -r $(PB_DIR)/
-	$(RM) -r $(ABSEIL_DIR)/
-	git submodule update -f --init $(PB_DIR)
-	git submodule update -f --init $(ABSEIL_DIR)
+# Fetch (if needed) and patch both sources without building; the top-level `make preparation`
+# calls this, like external/openmp and external/cbor. Honors OFFLINE_BUILD.
+.PHONY: preparation
+preparation: check_stale apply_patch
 
-$(LIBPB): $(CHECK_SOURCE)
-	@if ! grep -q "sgx_protobuf" $(PB_DIR)/.sgx_patched 2>/dev/null; then \
-		cd $(PB_DIR) && \
-		git apply ../sgx_protobuf.patch >/dev/null 2>&1 || git apply ../sgx_protobuf.patch --check -R && \
-		git submodule update --init --recursive; \
-	fi
-
-	@if ! grep -q "sgx_abseil" $(ABSEIL_DIR)/.sgx_patched 2>/dev/null; then \
-		cd $(ABSEIL_DIR) && \
-		git apply ../sgx_abseil.patch >/dev/null 2>&1 || git apply ../sgx_abseil.patch --check -R; \
-	fi
-    
+# Order-only: the patches rewrite CMakeLists.txt, so every cmake configure below has
+# to wait for them, but re-running them must not by itself invalidate a built tree.
+$(LIBPB): | ensure_patched
 	$(MKDIR) $(PB_OUT)
 	cmake -S $(abspath $(PB_DIR)) -B $(PB_BUILD) $(PB_CONFIG) -Dprotobuf_BUILD_TESTS=FALSE -DSGX=TRUE && $(MAKE) -C $(PB_BUILD) libprotobuf
 # sgx_protoc is a shipped host tool (bin/), so it must carry CET like the other
@@ -111,7 +110,7 @@ $(LIBPB): $(CHECK_SOURCE)
 # It also carries the deterministic build-id every other untrusted binary gets
 # through COMMON_LDFLAGS, which this cmake-driven link never sees.
 ifeq ($(BUILD_PROTOC), 1)
-$(PROTOCPB): $(CHECK_SOURCE)
+$(PROTOCPB): | ensure_patched
 	$(MKDIR) $(PB_OUT)
 	cmake -S $(abspath $(PB_DIR)) -B $(PB_PROTOC_BUILD) -Dprotobuf_BUILD_TESTS=FALSE -DSGX=FALSE -DCMAKE_SKIP_RPATH=TRUE -DCMAKE_C_FLAGS="$(CET_FLAGS)" -DCMAKE_CXX_FLAGS="$(CET_FLAGS)" -DCMAKE_EXE_LINKER_FLAGS="$(CET_LDFLAGS) $(BUILD_ID_LDFLAGS)" && $(MAKE) -C $(PB_PROTOC_BUILD) protoc
 endif

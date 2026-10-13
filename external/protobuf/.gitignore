@@ -13,3 +13,6 @@
 # not this repo.
 
 /build/
+
+# flock marker for parallel-safe preparation (see ./Makefile); intentionally never unlinked.
+/.sgx_prepare.lock

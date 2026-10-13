@@ -45,19 +45,8 @@ preparation: dcap_prebuilts
 # openmp prep (fetch + patch openmp_code in place) is self-contained in its own Makefile.
 	$(MAKE) -C external/openmp preparation
 
-# TODO refactor to remove duplication with the ./external/protobuf/Makefile.
-# This Makefile should call ./external/protobuf/Makefile targets instead.
-# If you are adding a new patch over this one, write your patch's name to .sgx_patched
-	@if ! grep -q "sgx_protobuf" external/protobuf/protobuf_code/.sgx_patched 2>/dev/null; then \
-		cd external/protobuf/protobuf_code && \
-		git apply ../sgx_protobuf.patch >/dev/null 2>&1 || git apply ../sgx_protobuf.patch --check -R && \
-		git submodule update --init --recursive; \
-	fi
-# If you are adding a new patch over this one, write your patch's name to .sgx_patched
-	@if ! grep -q "sgx_abseil" external/protobuf/abseil-cpp/.sgx_patched 2>/dev/null; then \
-		cd external/protobuf/abseil-cpp && \
-		git apply ../sgx_abseil.patch >/dev/null 2>&1 || git apply ../sgx_abseil.patch --check -R; \
-	fi
+# protobuf prep (patch protobuf_code + abseil-cpp in place) is self-contained in its own Makefile.
+	$(MAKE) -C external/protobuf preparation
 	./external/sgx-emm/create_symlink.sh
 # cbor prep (patch libcbor in place) is self-contained in its own Makefile; archives build later during 'make sdk'.
 	$(MAKE) -C external/cbor preparation

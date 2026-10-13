@@ -4,7 +4,6 @@ Date: Thu, 19 Feb 2026 14:11:00 +0100
 Subject: [PATCH] sgx_protobuf
 
 ---
- .sgx_patched                                  |    1 +
  CMakeLists.txt                                |   33 +-
  cmake/abseil-cpp.cmake                        |   30 +-
  cmake/libprotobuf.cmake                       |    6 +-
@@ -28,18 +27,9 @@ Subject: [PATCH] sgx_protobuf
  src/google/protobuf/util/field_mask_util.cc   |   12 +
  src/google/protobuf/util/time_util.h          |    6 +
  third_party/utf8_range/utf8_range.c           |    4 +
- 24 files changed, 1586 insertions(+), 35 deletions(-)
- create mode 100644 .sgx_patched
+ 23 files changed, 1585 insertions(+), 35 deletions(-)
  create mode 100644 src/file_lists_for_sgx.cmake
 
-diff --git a/.sgx_patched b/.sgx_patched
-new file mode 100644
-index 000000000..695ddac57
---- /dev/null
-+++ b/.sgx_patched
-@@ -0,0 +1 @@
-+sgx_protobuf
-\ No newline at end of file
 diff --git a/CMakeLists.txt b/CMakeLists.txt
 index fd4a1eade..acf6cf934 100644
 --- a/CMakeLists.txt

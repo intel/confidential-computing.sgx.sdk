@@ -4,7 +4,6 @@ Date: Wed, 4 Mar 2026 10:03:18 +0100
 Subject: [PATCH] sgx_abseil
 
 ---
- .sgx_patched                                  |  1 +
  absl/base/config.h                            |  4 ++
  absl/base/internal/direct_mmap.h              |  8 +++
  absl/base/internal/low_level_alloc.cc         | 14 +++++
@@ -111,17 +110,8 @@ Subject: [PATCH] sgx_abseil
  absl/time/internal/get_current_time_posix.inc |  2 +
  absl/time/time.cc                             |  2 +
  absl/time/time.h                              |  4 ++
- 107 files changed, 624 insertions(+), 4 deletions(-)
- create mode 100644 .sgx_patched
+ 106 files changed, 623 insertions(+), 4 deletions(-)
 
-diff --git a/.sgx_patched b/.sgx_patched
-new file mode 100644
-index 00000000..85936838
---- /dev/null
-+++ b/.sgx_patched
-@@ -0,0 +1 @@
-+sgx_abseil
-\ No newline at end of file
 diff --git a/absl/base/config.h b/absl/base/config.h
 index 1a9bc591..ea0a12e8 100644
 --- a/absl/base/config.h
