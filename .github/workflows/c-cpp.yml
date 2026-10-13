@@ -149,12 +149,41 @@ jobs:
             psw-pkg-target: rpm_psw_pkg
             build-deps: |
               set -xeuo pipefail
-              dnf install --setopt=install_weak_deps=False -y gcc gcc-c++ make automake autoconf libtool
-              dnf install --setopt=install_weak_deps=False -y redhat-rpm-config openssl-devel wget rpm-build git cmake perl python3 which python-unversioned-command file tar gzip
+              # dnf metadata flaps (stale repomd.xml checksum from a CDN edge, transient
+              # mirror 5xx/timeout) are retryable. Wrap installs in a 3-attempt loop that
+              # cleans the cache between tries (forces a fresh, often different-mirror
+              # re-fetch) and grows more patient each round -- mirrors the apt resiliency on
+              # the Ubuntu leg. --setopt=retries covers per-file drops within one attempt;
+              # kept small (worst case ~6 min across all 3 attempts) so a dead mirror still
+              # fails fast instead of eating the job's timeout-minutes. No minrate override:
+              # keep dnf's default stall-speed floor so a trickling connection is still
+              # treated as stalled rather than given more patience.
+              dnf_install() {
+                local attempt
+                for attempt in 1 2 3; do
+                  echo "::group::dnf install (attempt ${attempt}/3): $*"
+                  if dnf install --setopt=install_weak_deps=False \
+                       --setopt=retries=3 \
+                       --setopt=timeout=$(( attempt * 20 )) \
+                       -y "$@"; then
+                    echo "::endgroup::"
+                    return 0
+                  fi
+                  echo "::endgroup::"
+                  if [ "$attempt" -eq 3 ]; then
+                    echo "dnf install failed after ${attempt} attempts: $*" >&2
+                    return 1
+                  fi
+                  dnf clean all || true
+                  sleep $(( attempt * 15 ))
+                done
+              }
+              dnf_install gcc gcc-c++ make automake autoconf libtool
+              dnf_install redhat-rpm-config openssl-devel wget rpm-build git cmake perl python3 which python-unversioned-command file tar gzip
               # OCaml + ocamlbuild and ccache are not in the default stream10 repos -> EPEL / CRB.
-              dnf install --setopt=install_weak_deps=False -y epel-release 'dnf-command(config-manager)'
+              dnf_install epel-release 'dnf-command(config-manager)'
               dnf config-manager --set-enabled crb
-              dnf install --setopt=install_weak_deps=False -y ocaml ocaml-ocamlbuild ccache
+              dnf_install ocaml ocaml-ocamlbuild ccache
 
     # Empty container-image (Ubuntu) -> null -> runs directly on the host runner.
     container: ${{ matrix.container-image || null }}
