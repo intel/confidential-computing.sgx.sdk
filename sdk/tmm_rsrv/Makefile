@@ -39,7 +39,8 @@ CXXFLAGS += $(ENCLAVE_CXXFLAGS) -Werror -fno-rtti -fno-exceptions
 CPPFLAGS += -I$(COMMON_DIR)/inc/              \
            -I$(COMMON_DIR)/inc/internal/     \
            -I$(COMMON_DIR)/inc/tlibc         \
-           -I$(LINUX_SDK_DIR)/trts/
+           -I$(LINUX_SDK_DIR)/trts/          \
+           -I$(SGX_EMM_INC_DIR)
 
 
 SRC  := $(wildcard ./*.cpp)

@@ -15,7 +15,8 @@ CPPFLAGS += -I$(COMMON_DIR)/inc          \
             -I$(COMMON_DIR)/inc/internal \
             -I$(COMMON_DIR)/inc/tlibc    \
             -I$(LINUX_SDK_DIR)/tlibcxx/include \
-            -I$(LINUX_SDK_DIR)/pthread
+            -I$(LINUX_SDK_DIR)/pthread   \
+            -I$(SGX_EMM_INC_DIR)
 
 # Trusted code: the enclave flag sets from buildenv.mk extend the base ones here.
 CXXFLAGS += $(ENCLAVE_CXXFLAGS) \

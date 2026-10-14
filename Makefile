@@ -6,7 +6,7 @@
 
 include buildenv.mk
 
-.PHONY: all tips preparation dcap_prebuilts check_mitigation_toolchain sdk_no_mitigation sdk clean rebuild servtd_attest servtd_attest_preparation ipp sdk_install_pkg_no_mitigation sdk_install_pkg sdk_install_pkg_from_source
+.PHONY: all tips preparation dcap_prebuilts check_mitigation_toolchain sdk_no_mitigation sdk clean rebuild servtd_attest servtd_attest_preparation clean_legacy_emm_links ipp sdk_install_pkg_no_mitigation sdk_install_pkg sdk_install_pkg_from_source
 
 all: tips
 
@@ -38,7 +38,7 @@ tips:
 
 USE_PREBUILT_IPP ?= yes
 
-preparation: dcap_prebuilts
+preparation: dcap_prebuilts clean_legacy_emm_links
 # As SDK build needs to clone and patch openmp, we cannot support the mode that download the source from github as zip.
 # Only enable the download from git
 	git submodule update --init --recursive
@@ -47,7 +47,6 @@ preparation: dcap_prebuilts
 
 # protobuf prep (patch protobuf_code + abseil-cpp in place) is self-contained in its own Makefile.
 	$(MAKE) -C external/protobuf preparation
-	./external/sgx-emm/create_symlink.sh
 # cbor prep (patch libcbor in place) is self-contained in its own Makefile; archives build later during 'make sdk'.
 	$(MAKE) -C external/cbor preparation
 # ipp-crypto prep (patch in place) is self-contained in its own Makefile; built only by 'make ipp'.
@@ -65,6 +64,12 @@ endif
 
 dcap_prebuilts:
 	./build_infrastructure/download_prebuilt_dcap.sh
+
+# The sgx-emm headers are consumed in place from SGX_EMM_INC_DIR (buildenv.mk).
+# external/sgx-emm/create_symlink.sh, which used to link them into common/inc and
+# common/inc/internal, was removed; drop any such links an earlier preparation left.
+clean_legacy_emm_links:
+	@find common/inc -maxdepth 2 -type l -lname '*sgx-emm/emm_src/include/*' -delete
 
 sdk_no_mitigation:
 	$(MAKE) -C sdk/
@@ -89,15 +94,14 @@ sdk: check_mitigation_toolchain
 # them to be thrown away. See COMPONENTS_DEFAULT_ONLY in sdk/Makefile.source.
 
 servtd_attest:
-	@test -L common/inc/sgx_mm.h \
+	@test -f $(SGX_EMM_INC_DIR)/sgx_mm.h \
 		&& test -f external/libcxxrt/libcxxrt_code/src/sgx_disable_print.h || \
 		{ echo "Error: Please run 'make servtd_attest_preparation' first"; exit 1; }
 	$(MAKE) -C sdk/ servtd_attest SERVTD_ATTEST=1
 
-servtd_attest_preparation:
+servtd_attest_preparation: clean_legacy_emm_links
 # Only enable the download from git
 	git submodule update --init --recursive external/sgx-emm/emm_src external/libcxxrt/libcxxrt_code
-	./external/sgx-emm/create_symlink.sh
 	$(MAKE) -C external/libcxxrt preparation
 
 # Each flavour configures into its own build_<variant>/ and install_<variant>/

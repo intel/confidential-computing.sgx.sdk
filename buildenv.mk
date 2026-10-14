@@ -94,6 +94,8 @@ get_major_version = $(word 1,$(subst ., ,$(call get_full_version,$1)))
 COMMON_DIR                := $(ROOT_DIR)/common
 SE_VERSION_FILE           := $(COMMON_DIR)/inc/internal/se_version.h
 LINUX_EXTERNAL_DIR        := $(ROOT_DIR)/external
+# sgx-emm headers, consumed in place from the submodule (not linked into common/inc)
+SGX_EMM_INC_DIR           := $(LINUX_EXTERNAL_DIR)/sgx-emm/emm_src/include
 LINUX_ENCLAVE_RUNTIME_DIR := $(ROOT_DIR)/enclave_runtime
 LINUX_SDK_DIR             := $(ROOT_DIR)/sdk
 LIBUNWIND_DIR             := $(ROOT_DIR)/sdk/cpprt/linux/libunwind

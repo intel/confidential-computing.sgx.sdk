@@ -37,7 +37,8 @@ CPPFLAGS += -I$(COMMON_DIR)/inc/         \
             -I$(LINUX_SDK_DIR)/trts/     \
             -I$(LINUX_SDK_DIR)/tlibc     \
             -I$(LINUX_SDK_DIR)/pthread/  \
-            -I$(LINUX_SDK_DIR)/tlibcxx/include
+            -I$(LINUX_SDK_DIR)/tlibcxx/include \
+            -I$(SGX_EMM_INC_DIR)
 
 CFLAGS   += $(ENCLAVE_CFLAGS)
 ASFLAGS  := -DSE_SIM -Werror $(CFLAGS)

@@ -42,12 +42,14 @@ CFLAGS += -Werror $(ENCLAVE_CFLAGS)          \
           -I$(COMMON_DIR)/inc/internal       \
           -I$(COMMON_DIR)/inc/internal/linux \
           -I$(LINUX_SDK_DIR)/tlibc           \
-          -I$(LINUX_SDK_DIR)/simulation/assembly/
+          -I$(LINUX_SDK_DIR)/simulation/assembly/ \
+          -I$(SGX_EMM_INC_DIR)
 
 CXXFLAGS += -Werror $(ENCLAVE_CXXFLAGS)      \
           -I$(LINUX_SDK_DIR)/trts            \
           -I$(COMMON_DIR)/inc                \
-          -I$(COMMON_DIR)/inc/internal/ 
+          -I$(COMMON_DIR)/inc/internal/      \
+          -I$(SGX_EMM_INC_DIR)
 
 TCFLAGS   += -nostdinc \
              -I$(COMMON_DIR)/inc/tlibc/

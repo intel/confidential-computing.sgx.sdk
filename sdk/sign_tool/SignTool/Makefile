@@ -29,7 +29,8 @@ INC +=  -I$(COMMON_DIR)/inc                         \
         -I$(LINUX_ENCLAVE_RUNTIME_DIR)/urts/linux               \
         -I$(LINUX_EXTERNAL_DIR)/tinyxml2            \
         -I$(LINUX_ENCLAVE_RUNTIME_DIR)/urts/parser              \
-        -I$(PREBUILT_OPENSSL_DIR)/inc
+        -I$(PREBUILT_OPENSSL_DIR)/inc               \
+        -I$(SGX_EMM_INC_DIR)
 
 DIR1 := $(LINUX_EXTERNAL_DIR)/tinyxml2/
 DIR2 := $(COMMON_DIR)/src/
