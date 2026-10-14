@@ -159,7 +159,7 @@ typedef struct _sgx_ql_qv_supplemental_t
     uint32_t tdx_init_server_td_attr[2];          ///< Initial SERVTD_ATTR (non-NRX) or 0 (NRX) INIT_SERVTD_HASH generator policy.00's is default security safe.
     uint8_t tdx_init_cpu_svn[16];                 ///< TD’s initial CPUSVN from creation
     uint8_t tdx_init_tee_tcb_svn[16];             ///< TD’s initial TEE_TCB_SVN from creation
-    uint8_t tdx_init_tee_fmspc[6];               ///< Model information corresponding to the model that INIT_TEE_TCB_SVN was captured on
+    char tdx_init_tee_fmspc[12];                  ///< Platform "model" information corresponding to the model that INIT_TEE_TCB_SVN was captured on. Base16 string, uppercase, exactly 12 chars, no NULL terminator
     uint8_t tdx_curr_server_td_hash[48];          ///< Current SERVTD_HASH (non-NRX) or Mig Policy Hash (NRX)
     uint32_t tdx_curr_server_td_attr[2];          ///< Current SERVTD_ATTR (non-NRX) or 0 (NRX) CUR_SERV_TD_HASH generator policy.00's is default security safe.
 
