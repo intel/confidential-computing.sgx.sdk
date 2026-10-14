@@ -35,9 +35,11 @@ SUB_DIR = no_mitigation
 ifeq ($(MITIGATION-CVE-2020-0551), LOAD)
 	SUB_DIR = cve_2020_0551_load
 	PRE_CONFIG= ASM_NASM="$(CURDIR)/../../build_infrastructure/build-scripts/sgx-asm-pp.py --assembler=nasm --MITIGATION-CVE-2020-0551=LOAD"
+	NEEDS_MITIGATION_CHECK := 1
 else ifeq ($(MITIGATION-CVE-2020-0551), CF)
 	SUB_DIR = cve_2020_0551_cf
 	PRE_CONFIG= ASM_NASM="$(CURDIR)/../../build_infrastructure/build-scripts/sgx-asm-pp.py --assembler=nasm --MITIGATION-CVE-2020-0551=CF"
+	NEEDS_MITIGATION_CHECK := 1
 endif
 OUT_DIR = lib/linux/$(ARCH)/$(SUB_DIR)/
 
@@ -64,14 +66,13 @@ include ../prepare_submodule.mk
 # Pin the default goal so reordering targets can't silently change what a bare `make` builds.
 .DEFAULT_GOAL := all
 
-.PHONY: all build_ipp disp preparation
+.PHONY: all build_ipp disp preparation check_mitigation_toolchain
 
 # ./inc and ./license are shared by every flavour (their content does not vary
 # by mitigation) and flavours may build concurrently, so each flavour stages the
 # final files in its own tree and renames them into place: a reader never sees a
 # partial or not-yet-patched header, and concurrent writers converge.
 EXPORT_STAGE = $(IPP_SOURCE)/$(INSTALL_DIR)/sgx_export
-
 all: build_ipp
 	# Copy the library, header files and license to the target folder
 	$(MKDIR) $(OUT_DIR)
@@ -84,6 +85,20 @@ all: build_ipp
 	mv -f $(EXPORT_STAGE)/inc/* ./inc/
 	mv -f $(EXPORT_STAGE)/license/* ./license/
 	$(RM) -rf $(EXPORT_STAGE)
+
+# Only the LOAD/CF mitigation variants need the system assembler to support the
+# CVE-2020-0551 options; the no-mitigation build never requests them. Mirrors
+# the top-level check_mitigation_toolchain gate on the sdk/ipp targets, so the
+# documented direct `make MITIGATION-CVE-2020-0551=LOAD|CF` build path in
+# README.md also fails fast with a descriptive error instead of falling
+# through to a raw compiler/assembler diagnostic.
+ifeq ($(NEEDS_MITIGATION_CHECK), 1)
+check_mitigation_toolchain:
+	@../../build_infrastructure/build-scripts/check-lvi-mitigation-toolchain.sh $(CC)
+	@../../build_infrastructure/build-scripts/check-lvi-mitigation-toolchain.sh $(CXX)
+else
+check_mitigation_toolchain: ;
+endif
 
 # Reconfigure only when the configure inputs change. Re-running cmake
 # regenerates the dispatcher sources and CPU-specific headers that every object
@@ -108,7 +123,7 @@ preparation: check_stale apply_patch
 
 # ensure_patched fetches/patches only when the stamp says so (a silent no-op once stamped),
 # under a flock, so concurrent flavour builds cannot race on the submodule.
-build_ipp: ensure_patched
+build_ipp: check_mitigation_toolchain ensure_patched
 	cd $(IPP_SOURCE) && \
 	if ! printf '%s\n' '$(subst ','\'',$(IPP_CONFIGURE_ID))' | cmp -s - $(IPP_CONFIGURE_STAMP); then \
 		$(RM) -rf $(IPP_BUILD_DIR) && \
