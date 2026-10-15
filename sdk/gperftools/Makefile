@@ -15,6 +15,8 @@ SRCDIR := gperftools-2.7
 # relative -I paths in autogen.sh (-I../../../common/inc ...) resolve the same.
 GPERF_BUILD_PREFIX := build_
 GPERF_BUILD := $(GPERF_BUILD_PREFIX)$(BUILD_VARIANT)
+# Written into $(GPERF_BUILD) once autogen.sh has configured it successfully.
+GPERF_CONFIGURED := sgx-configured.stamp
 
 ifdef DEBUG
     DEBUG_FLAG := DEBUG
@@ -43,18 +45,24 @@ all: $(TCMALLOC)
 # gperftools is autotools; we drive it as an out-of-tree (VPATH) build. autogen.sh
 # prepares the shared source tree once (autoreconf + configure patching, both
 # idempotent) and then runs configure/make from $(GPERF_BUILD), so the objects
-# land in $(GPERF_BUILD)/.libs instead of in-tree. The `test -f Makefile` guard is
-# now per-variant (one Makefile per build dir), so each variant reconfigures and
+# land in $(GPERF_BUILD)/.libs instead of in-tree. Each variant reconfigures and
 # rebuilds independently rather than reusing the first variant's objects.
+# The guard is a stamp written only once autogen.sh has succeeded, not just the
+# generated Makefile: configure writes that Makefile before libtool, so an
+# interrupted configure would otherwise leave a tree that is never configured again.
+# The Makefile is still checked, since autotools' own `make distclean` in the build
+# dir removes it but not the stamp.
 libtcmalloc:
 	$(Q)$(MKDIR) $(GPERF_BUILD)
 	$(call SAY,GEN,=>,$(GPERF_BUILD)/.libs/libtcmalloc_minimal.a)
 	$(Q)cd $(GPERF_BUILD) && \
-		( test -f Makefile || \
+		( { test -f $(GPERF_CONFIGURED) && test -f Makefile; } || \
+			( rm -f $(GPERF_CONFIGURED) && \
 			CFLAGS="$(CFLAGS)" \
 			CXXFLAGS="$(CXXFLAGS)" \
 			ENCLAVE_CFLAGS="$(ENCLAVE_CFLAGS)" \
-			ENCLAVE_CXXFLAGS="$(ENCLAVE_CXXFLAGS)" ../$(SRCDIR)/autogen.sh $(DEBUG_FLAG) ) \
+			ENCLAVE_CXXFLAGS="$(ENCLAVE_CXXFLAGS)" ../$(SRCDIR)/autogen.sh $(DEBUG_FLAG) && \
+			touch $(GPERF_CONFIGURED) ) ) \
 		&& $(MAKE) AM_DEFAULT_VERBOSITY=0
 
 $(TCMALLOC): libtcmalloc | $(BUILD_DIR)

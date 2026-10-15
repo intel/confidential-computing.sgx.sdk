@@ -17,6 +17,7 @@ LIBCXXRT_STAMP := $(LIBCXXRT_OBJDIR)/.stamp
 LIBUNWIND_BUILD_PREFIX := $(LINUXDIR)/libunwind_build_
 LIBUNWIND_BUILD := $(LIBUNWIND_BUILD_PREFIX)$(BUILD_VARIANT)
 LIBUNWIND_LIB := $(LIBUNWIND_BUILD)/src/.libs/libunwind.a
+LIBUNWIND_CONFIGURED := $(LIBUNWIND_BUILD)/sgx-configured.stamp
 
 CFLAGS   += $(ENCLAVE_CFLAGS) -Werror=format-security
 CXXFLAGS += $(ENCLAVE_CXXFLAGS) -Werror=format-security
@@ -96,13 +97,20 @@ $(CPPRT): $(OBJS) $(LIBCXXRT_STAMP) prepare-libunwind libunwind | $(BUILD_DIR)
 
 .PHONY: libunwind
 # autogen.sh/configure read pthread_compat.h, so the copy has to land first.
-# Fast path: once this variant's src/.libs/libunwind.a exists, skip autogen/configure
+# Fast path: once this variant's build dir is configured, skip autogen/configure
 # entirely and keep the incremental outputs intact. autogen.sh only runs on a cache
-# miss, i.e. the first build for this variant.
+# miss, i.e. the first build for this variant. The stamp is written only after
+# autogen.sh succeeds; a tree configured before the stamp existed configures once
+# more, which replaces an include/config.h that lost its SGX edit. src/Makefile is
+# checked too: autotools' own `make distclean` there removes it first (and stops
+# right after, at the unconfigured tests/) but leaves the stamp.
+# Nothing in libunwind's `all` depends on include/config.h, so it is brought up to
+# date first: a header removed because its SGX edit failed gets regenerated.
 libunwind: prepare-libunwind
 	$(Q)$(MKDIR) $(LIBUNWIND_BUILD)
 	$(call SAY,GEN,=>,$(LIBUNWIND_LIB))
-	$(Q)test -f $(LIBUNWIND_LIB) || (cd $(LIBUNWIND_BUILD) && CFLAGS="$(CFLAGS)" $(LIBUNWIND_DIR)/autogen.sh)
+	$(Q){ test -f $(LIBUNWIND_CONFIGURED) && test -f $(LIBUNWIND_BUILD)/src/Makefile; } || ( rm -f $(LIBUNWIND_CONFIGURED) && (cd $(LIBUNWIND_BUILD) && CFLAGS="$(CFLAGS)" $(LIBUNWIND_DIR)/autogen.sh) && touch $(LIBUNWIND_CONFIGURED) )
+	$(MAKE) -C $(LIBUNWIND_BUILD) include/config.h AM_DEFAULT_VERBOSITY=0
 	$(MAKE) -C $(LIBUNWIND_BUILD) -j$(shell nproc) AM_DEFAULT_VERBOSITY=0
 
 $(BUILD_DIR):

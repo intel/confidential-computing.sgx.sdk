@@ -76,62 +76,18 @@ fi
 
 # Lock stays held through configure: it reads the shared $srcdir autotools output
 # (configure, Makefile.in, aclocal.m4) that another variant's autoreconf would
-# regenerate underneath it.
+# regenerate underneath it. A failed configure must fail this script: the caller
+# only marks the build directory configured when it succeeds.
 $srcdir/configure $HOST_OPT --enable-shared=no \
    --with-pic \
    --disable-cpu-profiler \
    --disable-heap-profiler       \
    --disable-heap-checker \
    --disable-debugalloc \
-   --enable-minimal
+   --enable-minimal || exit
 
 unlock_srcdir
 
-#must remove this attribute define in generated config.h, or can't debug tcmalloc with sgx-gdb
-if [ "$1" = "DEBUG" ]
-then
-    sed -i 's/#define HAVE___ATTRIBUTE__ 1/\/\/#define HAVE___ATTRIBUTE__ 1/g' src/config.h
-fi
-
-#must remove "HAVE_SYS_SYSCALL_H" "HAVE_MMAP" "HAVE_PROGRAM_INVOCATION_NAME"
-sed -i 's/#define HAVE_SYS_SYSCALL_H/\/\/#define HAVE_SYS_SYSCALL_H/g' src/config.h
-sed -i 's/#define HAVE_MMAP/\/\/#define HAVE_MMAP/g' src/config.h
-sed -i 's/#define HAVE_PROGRAM_INVOCATION_NAME/\/\/#define HAVE_PROGRAM_INVOCATION_NAME/g' src/config.h
-
-#Insert SGX special codes into config.h
-################################
-#  #ifdef TCMALLOC_SGX
-#  #include <sgx_trts.h>
-#  #include <sgx_thread.h>
-#  #include <sgx_spinlock.h>
-#  enum {PTHREAD_ONCE_INIT = 0};
-#  #define pthread_once_t long
-#  #define pthread_key_t sgx_thread_t
-#  #define pthread_t sgx_thread_t
-#  #define pthread_self sgx_thread_self
-#  /*SGX special, implemented in sgx_utils.cc*/
-#  extern "C" char *getenv(const char *name);
-#  extern "C" int GetSystemCPUsCount();
-#  enum { STDIN_FILENO = 0, STDOUT_FILENO = 1, STDERR_FILENO = 2 };
-#  extern "C" size_t write(int fd, const void *buf, size_t count);
-#  extern "C" int getpagesize();  //it didn't delare include enclave's <unistd.h>
-#  #endif
-################################
-sed -i '/#endif  \/\* #ifndef GPERFTOOLS_CONFIG_H_ \*\//i#ifdef TCMALLOC_SGX' src/config.h
-sed -i '/#ifdef TCMALLOC_SGX/a#include <sgx_trts.h>' src/config.h
-sed -i '/#include <sgx_trts.h>/a#include <sgx_thread.h>' src/config.h
-sed -i '/#include <sgx_thread.h>/a#include <sgx_spinlock.h>' src/config.h
-sed -i '/#include <sgx_spinlock.h>/aenum {PTHREAD_ONCE_INIT = 0};' src/config.h
-sed -i '/enum {PTHREAD_ONCE_INIT = 0};/a#define pthread_once_t long' src/config.h
-sed -i '/#define pthread_once_t long/a#define pthread_key_t sgx_thread_t' src/config.h
-sed -i '/#define pthread_key_t sgx_thread_t/a#define pthread_t sgx_thread_t' src/config.h
-sed -i '/#define pthread_t sgx_thread_t/a#define pthread_self sgx_thread_self' src/config.h
-sed -i '/#define pthread_self sgx_thread_self/a\/\*SGX special, implemented in sgx_utils.cc\*\/' src/config.h
-sed -i '/\/\*SGX special, implemented in sgx_utils.cc\*\//aextern "C" char \*getenv(const char \*name);' src/config.h
-sed -i '/extern "C" char \*getenv(const char \*name);/aextern "C" int GetSystemCPUsCount();' src/config.h
-sed -i '/extern "C" int GetSystemCPUsCount();/aenum { STDIN_FILENO = 0, STDOUT_FILENO = 1, STDERR_FILENO = 2 };' src/config.h
-sed -i '/enum { STDIN_FILENO = 0, STDOUT_FILENO = 1, STDERR_FILENO = 2 };/aextern "C" size_t write(int fd, const void \*buf, size_t count);' src/config.h
-sed -i '/extern "C" size_t write(int fd, const void \*buf, size_t count);/aextern "C" int getpagesize\(\);' src/config.h
-sed -i '/extern "C" int getpagesize();/a#endif  \/\* #ifdef TCMALLOC_SGX \*\/' src/config.h
-
-
+# The enclave edits to the generated src/config.h are not made here: configure
+# runs sgx_config_h.sh as that header's config.status command (see configure.ac),
+# so they also survive a later regeneration of the header by automake's rules.

@@ -66,7 +66,8 @@ fi
 
 # Lock stays held through configure: it reads the shared $srcdir autotools output
 # (configure, */Makefile.in, aclocal.m4, config/) that another variant's autoreconf
-# would regenerate underneath it.
+# would regenerate underneath it. A failed configure must fail this script: the
+# caller only marks the build directory configured when it succeeds.
 test -n "$NOCONFIGURE" || "$srcdir/configure" --enable-shared=no \
                                               --disable-block-signals \
                                               --enable-debug=no \
@@ -75,9 +76,10 @@ test -n "$NOCONFIGURE" || "$srcdir/configure" --enable-shared=no \
                                               --enable-ptrace=no \
                                               --enable-setjmp=no \
                                               --disable-tests    \
-                                              --enable-cxx-exceptions
+                                              --enable-cxx-exceptions || exit
 
 unlock_srcdir
 
-#Remove the HAVE_MINCORE because inside SGX doesn't exist mincore() function
-sed -i 's/#define HAVE_MINCORE/\/\/#define HAVE_MINCORE/g' include/config.h
+# The enclave edit to the generated include/config.h (HAVE_MINCORE) is not made
+# here: configure runs sgx_config_h.sh as that header's config.status command
+# (see configure.ac), so it also survives a later regeneration by automake's rules.

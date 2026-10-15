@@ -10,7 +10,15 @@ AC_CONFIG_AUX_DIR(config)
 AC_CANONICAL_TARGET
 AM_INIT_AUTOMAKE([1.6 subdir-objects])
 AM_MAINTAINER_MODE
-AC_CONFIG_HEADERS([include/config.h])
+# SGX: sgx_config_h.sh makes the enclave edits to include/config.h. As the
+# header's config.status command it runs whenever config.status writes the
+# header, so an automake rebuild rule that regenerates it later cannot drop them.
+# On failure the header is removed: config.status has already refreshed stamp-h1,
+# so a header left in place unedited would be used by the next make unnoticed.
+AC_CONFIG_HEADERS([include/config.h],
+                  [$SHELL "$srcdir/sgx_config_h.sh" "$ac_file" ||
+                     { rm -f "$ac_file"
+                       AC_MSG_ERROR([cannot apply the SGX edits to $ac_file]); }])
 
 AC_CONFIG_MACRO_DIRS([m4])
 

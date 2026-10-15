@@ -19,7 +19,21 @@ AC_CONFIG_SRCDIR(README)
 AC_CONFIG_MACRO_DIR([m4])
 AC_CANONICAL_HOST
 AM_INIT_AUTOMAKE([dist-zip])
-AC_CONFIG_HEADERS([src/config.h])
+# SGX: sgx_config_h.sh makes the enclave edits to src/config.h. As the header's
+# config.status command it runs whenever config.status writes the header, so an
+# automake rebuild rule that regenerates it later cannot drop the edits. A debug
+# build (autogen.sh DEBUG) is recognised by its CXXFLAGS, which --recheck keeps.
+# On failure the header is removed: config.status has already refreshed stamp-h1,
+# so a header left in place unedited would be used by the next make unnoticed.
+case " $CXXFLAGS " in
+  *" -DTCMALLOC_SGX_DEBUG "*) sgx_config_h_debug=DEBUG ;;
+  *) sgx_config_h_debug= ;;
+esac
+AC_CONFIG_HEADERS([src/config.h],
+                  [$SHELL "$srcdir/sgx_config_h.sh" "$ac_file" $sgx_config_h_debug ||
+                     { rm -f "$ac_file"
+                       AC_MSG_ERROR([cannot apply the SGX edits to $ac_file]); }],
+                  [sgx_config_h_debug=$sgx_config_h_debug])
 
 AM_MAINTAINER_MODE()
 # Export the version information (for tc_version and friends)
