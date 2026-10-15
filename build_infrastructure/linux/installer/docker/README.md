@@ -53,6 +53,8 @@ The run scripts (`build_compose_run.sh`, `build_and_run_sample_docker.sh`) and `
 - `SAMPLE_EXTRA_RUNTIME_PACKAGES` — extra non-SGX apt packages a sample needs to *run* (space-separated). Default `make` for `SampleAttestedTLS`, empty otherwise.
 - `USE_AESM` — bring up / attach the AESM. Defaults to `1` when `QUOTE_PROVIDER` is out-of-process (`aesm_universal` / `dcap_aesm`), else `0`. Also required for the [legacy Launch Enclave driver](#legacy-launch-control-driver-and-kernel-for-sgx).
 - `AESM_QPL_LOG_LEVEL` — AESM-only debug aid: sets the QPL log level (`error` / `info`) in the sidecar's `aesmd.conf` to trace PCK-collateral fetches. Empty (default) keeps the package setting. Forwarded to the `aesm` image by `build_compose_run.sh` and `build_and_run_aesm_docker.sh`.
+- `SAMPLE_CCACHE` — `1` compiles the sample through `ccache` (default `0`). The cache lives in a BuildKit cache mount on the Docker daemon, so it survives a rebuild against a new SDK. It pays off mainly for `SampleAttestedTLS`, which compiles OpenSSL from source. `docker builder prune --filter type=exec.cachemount` clears it, along with any other BuildKit cache mounts.
+- `SAMPLE_CCACHE_DIR` — a dedicated host directory to restore that cache from before the sample build and save it back to afterwards (its contents are replaced), for a Docker daemon that does not persist (e.g. CI, paired with a CI cache). Implies `SAMPLE_CCACHE=1`; restore/save failures only warn.
 
 Each run script also takes an optional build attempt count (e.g. `./build_compose_run.sh build 3`; default `1`, no retry). If a build fails with a BuildKit frontend crash (`frontend grpc server closed unexpectedly`), the remaining attempts use the daemon's built-in Dockerfile frontend in place of the `# syntax=` image (Docker Engine 23.0+).
 
@@ -66,7 +68,8 @@ Two stages are meant to be built as `--target`; the rest are shared or intermedi
 
 - `sgxbase` *(base)* — Ubuntu 24.04 plus the Intel SGX APT repo (the live 01.org repo, or a staged local one). Shared by every other stage.
 - `build_env` *(intermediate)* — `sgxbase` + `build-essential` + the SGX SDK. Sample-independent, so it caches once and is reused across all samples and modes.
-- `sgx_sample_builder` *(intermediate)* — builds `SAMPLE_NAME` and stages its runtime artifacts into a clean tree.
+- `sgx_sample_builder` *(intermediate)* — builds `SAMPLE_NAME` and stages its runtime artifacts into a clean tree. With `SAMPLE_CCACHE=1`, compiles go through `ccache` in the BuildKit cache mount `sgx-sample-ccache`.
+- `ccache_import` / `ccache_export` *(auxiliary)* — copy that cache mount in from / out to a host directory (the build context), so it survives a fresh Docker daemon. The run scripts use them for `SAMPLE_CCACHE_DIR`.
 - **`sample`** *(target)* — the runnable sample image: runtime SGX libraries + staged artifacts, run as an unprivileged user.
 - **`aesm`** *(target)* — the AESM sidecar image, used out-of-process by quoting samples.
 
@@ -81,6 +84,7 @@ Every knob is a `--build-arg` with a per-sample default supplied by the run scri
 | `SGX_MODE` | `HW` | `sgx_sample_builder` | `HW`, or `SIM` for the simulation runtime (no SGX hardware/driver). |
 | `SGX_DEBUG` | `0` | `sgx_sample_builder` | SGX debug build flag passed to the sample's `make`. |
 | `SGX_PRERELEASE` | `1` | `sgx_sample_builder` | SGX pre-release build flag passed to the sample's `make`. |
+| `SAMPLE_CCACHE` | `0` | `sgx_sample_builder` | `1` compiles the sample through `ccache` (see [Customization options](#customization-options)). |
 | `QUOTE_PROVIDER` | `none` | `sample`, `aesm` | Quoting stack: `none` / `aesm_universal` / `dcap_in_proc` / `dcap_aesm`. |
 | `INSTALL_DCAP_QVL` | `0` | `sample` | Install the DCAP Quote Verification Library (verify a peer quote). |
 | `INSTALL_DCAP_QPL` | `0` | `sample`, `aesm` | Install the DCAP Quote Provider Library (fetch PCK collateral from a PCCS). |

@@ -14,9 +14,10 @@ name: SGX Docker samples (using pre-built binaries)
 # Note AESM is a HW-only component, so the sample only proves communication, not a functional E2E.
 #
 # Runner / caching: this workflow supports both a repository-configured runner override
-# (vars.RUNNER_CI_BUILD) and default GitHub-hosted runners. The scripts intentionally use plain
-# docker build (not buildx/type=gha) so behavior stays aligned across environments; any layer cache
-# reuse is provided by the active runner environment.
+# (vars.RUNNER_CI_BUILD, or vars.RUNNER_CI_BUILD_XL for rows with xl: true) and default
+# GitHub-hosted runners. The scripts intentionally use plain docker build (not buildx/type=gha) so
+# behavior stays aligned across environments; any layer cache reuse is provided by the active
+# runner environment.
 
 on:
   push:
@@ -91,8 +92,9 @@ jobs:
     # compose=true -> with-aesm (out-of-process QE/PCE); compose=false -> in-proc QE/PCE.
     # Every other sample keeps just the mode.
     name: "${{ matrix.run == 'expected-fail' && 'XF ' || '' }}${{ matrix.sample }} (${{ matrix.mode }}${{ matrix.compose == true && ', with-aesm' || (matrix.sample == 'SampleAttestedTLS' && ', in-proc' || '') }})"
-    runs-on: ${{ vars.RUNNER_CI_BUILD || 'ubuntu-latest' }}
-    timeout-minutes: 30
+    runs-on: ${{ (matrix.xl && vars.RUNNER_CI_BUILD_XL) || vars.RUNNER_CI_BUILD || 'ubuntu-latest' }}
+    # Headroom for slow image builds; the AttestedTLS with-aesm row builds two images.
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -124,8 +126,10 @@ jobs:
           #   expected_output2: sample container hit the enclave device check
           # No PCCS on CI runners, so both AttestedTLS rows point QCNL at Intel's public PCS (COLLATERAL_PROVIDER=pcs);
           # The compose row also turns on AESM QPL 'info' logging to trace the sidecar's collateral fetch.
-          - { sample: SampleAttestedTLS, mode: HW, run: expected-fail, compose: true,  collateral_provider: pcs, aesm_qpl_log_level: info, expected_exit: 2, expected_regex: true, expected_output: "aesm-nodev-1.*Failed to load QE3", expected_output2: "sample-sim-aesm-client-1.*Error: Invalid SGX device" } # with-aesm
-          - { sample: SampleAttestedTLS, mode: HW, run: expected-fail, compose: false, collateral_provider: pcs, expected_exit: 2, expected_output: "Error: Invalid SGX device." } # in-proc
+          # ccache / xl: both rows compile OpenSSL from source, so they persist a compiler cache (see
+          # steps) and run on the larger runner.
+          - { sample: SampleAttestedTLS, mode: HW, run: expected-fail, ccache: true, xl: true, compose: true,  collateral_provider: pcs, aesm_qpl_log_level: info, expected_exit: 2, expected_regex: true, expected_output: "aesm-nodev-1.*Failed to load QE3", expected_output2: "sample-sim-aesm-client-1.*Error: Invalid SGX device" } # with-aesm
+          - { sample: SampleAttestedTLS, mode: HW, run: expected-fail, ccache: true, xl: true, compose: false, collateral_provider: pcs, expected_exit: 2, expected_output: "Error: Invalid SGX device." } # in-proc
     env:
       # Inputs consumed by helpers/sample-defaults.sh (sourced by both helper scripts).
       SAMPLE_NAME: ${{ matrix.sample }}
@@ -137,6 +141,8 @@ jobs:
       # Build attempts the helper scripts make before failing (absorbs transient network/registry
       # hiccups pulling prebuilt SGX packages). 1 would be a single try; CI retries.
       CI_BUILD_TRIES: 3
+      # ccache rows: host dir the helper scripts restore/save the sample compiler cache through.
+      SAMPLE_CCACHE_DIR: ${{ matrix.ccache && format('{0}/.sample-ccache', github.workspace) || '' }}
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0  # v7.0.0
         with:
@@ -251,9 +257,30 @@ jobs:
 
       # Build stage: must succeed for every sample. Allow up to CI_BUILD_TRIES build attempts so a
       # transient network/registry hiccup pulling prebuilt SGX packages doesn't fail the job.
+      # Commit-scoped key; restore-keys fall back to the newest entry on this branch, then the base
+      # branch, then any branch. Each row saves its own entry (both build the same objects).
+      - name: Restore sample ccache
+        id: restore_ccache
+        if: ${{ matrix.ccache }}
+        uses: actions/cache/restore@2c8a9bd7457de244a408f35966fab2fb45fda9c8  # v6.0.0
+        with:
+          path: ${{ env.SAMPLE_CCACHE_DIR }}
+          key: sample-ccache-${{ matrix.sample }}-${{ github.ref_name }}-${{ github.sha }}-${{ matrix.compose && 'aesm' || 'inproc' }}
+          restore-keys: |
+            sample-ccache-${{ matrix.sample }}-${{ github.ref_name }}-
+            sample-ccache-${{ matrix.sample }}-${{ github.base_ref }}-
+            sample-ccache-${{ matrix.sample }}-
+
       - name: Build sample image(s)
         working-directory: ${{ env.DOCKER_DIR }}
         run: sh ${{ steps.script.outputs.name }} build "$CI_BUILD_TRIES"
+
+      - name: Save sample ccache
+        if: ${{ matrix.ccache && steps.restore_ccache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@2c8a9bd7457de244a408f35966fab2fb45fda9c8  # v6.0.0
+        with:
+          path: ${{ env.SAMPLE_CCACHE_DIR }}
+          key: sample-ccache-${{ matrix.sample }}-${{ github.ref_name }}-${{ github.sha }}-${{ matrix.compose && 'aesm' || 'inproc' }}
 
       # Run stage (strict pass): e.g. SIM rows must succeed.
       - name: Run sample (expect pass)

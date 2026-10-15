@@ -126,16 +126,27 @@ ARG SAMPLE_NAME=SampleEnclave
 ARG SGX_DEBUG=0
 ARG SGX_MODE=HW
 ARG SGX_PRERELEASE=1
+# Opt-in compiler cache (see README.md); off by default.
+ARG SAMPLE_CCACHE=0
 # [3.1] Build the selected sample, installing only its extra build deps (kept here, not in build_env,
 # so build_env stays sample-independent). apt index is inherited from sgxbase (no apt-get update).
 # Source the SDK environment via POSIX `.` (sets SGX_SDK/PATH/LD_LIBRARY_PATH; works under /bin/sh).
+# SAMPLE_CCACHE=1 compiles through ccache, its dir kept in a BuildKit cache mount that survives layer
+# invalidation (e.g. a new SDK). Pays off mainly for SampleAttestedTLS's from-source OpenSSL, whose
+# upstream build does not honor `make -j`. CCACHE_DEPEND avoids a second preprocessor pass.
 WORKDIR ${SDK_INSTALL_DIR}/sgxsdk/SampleCode/${SAMPLE_NAME}
-RUN case "${SAMPLE_NAME}" in \
+RUN --mount=type=cache,id=sgx-sample-ccache,target=/root/.cache/ccache \
+    case "${SAMPLE_NAME}" in \
       SampleCommonLoader) apt-get install -y libsgx-enclave-common-dev ;; \
       SampleAttestedTLS) apt-get install -y git libssl-dev libsgx-dcap-ql-dev libsgx-dcap-quote-verify-dev ;; \
     esac && \
+    if [ "$SAMPLE_CCACHE" = "1" ]; then \
+      apt-get install -y ccache && ccache -z && \
+      export PATH=/usr/lib/ccache:$PATH CCACHE_DEPEND=1 CCACHE_MAXSIZE=1G; \
+    fi && \
     . ${SDK_INSTALL_DIR}/sgxsdk/environment && \
-    SGX_DEBUG=${SGX_DEBUG} SGX_MODE=${SGX_MODE} SGX_PRERELEASE=${SGX_PRERELEASE} make
+    SGX_DEBUG=${SGX_DEBUG} SGX_MODE=${SGX_MODE} SGX_PRERELEASE=${SGX_PRERELEASE} make && \
+    if [ "$SAMPLE_CCACHE" = "1" ]; then ccache --show-stats; fi
 
 # [3.2] Stage ONLY the runtime artifacts into a clean tree (/opt/sgx-sample), preserving each
 # sample's layout so its run recipe still resolves relative paths; the final image COPYs this tree.
@@ -189,6 +200,24 @@ emit pcs            https://api.trustedservices.intel.com/sgx/certification/v4/ 
 emit pccs-host      "$host_url"                                                  false
 emit pccs-container https://pccs:8081/sgx/certification/v4/                      false
 EOF
+
+# ===== Aux stages: ccache_import / ccache_export -- move the SAMPLE_CCACHE cache in/out of BuildKit =====
+# The cache mount lives in one Docker daemon; these let a fresh daemon (e.g. CI) restore and save it.
+# Build each with the host cache dir as the context (the run scripts do this for SAMPLE_CCACHE_DIR).
+# CCACHE_SYNC_NONCE forces a re-run; --no-cache would instead hand the step an empty cache mount.
+FROM ubuntu:24.04 AS ccache_import
+ARG CCACHE_SYNC_NONCE=
+RUN --mount=type=cache,id=sgx-sample-ccache,target=/root/.cache/ccache \
+    --mount=type=bind,target=/ccache-seed \
+    cp -a /ccache-seed/. /root/.cache/ccache/
+
+FROM ubuntu:24.04 AS ccache_export_tree
+ARG CCACHE_SYNC_NONCE=
+RUN --mount=type=cache,id=sgx-sample-ccache,target=/root/.cache/ccache \
+    mkdir /ccache-out && cp -a /root/.cache/ccache/. /ccache-out/
+
+FROM scratch AS ccache_export
+COPY --from=ccache_export_tree /ccache-out/ /
 
 # ===== Stage 4/4: sample -- final minimal runtime image for the sample =====
 FROM sgxbase AS sample

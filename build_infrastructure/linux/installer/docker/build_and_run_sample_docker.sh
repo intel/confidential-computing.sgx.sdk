@@ -38,8 +38,16 @@ build_image() {
               --build-arg INSTALL_DCAP_QPL="$INSTALL_DCAP_QPL" \
               --build-arg INSTALL_DCAP_QVL="$INSTALL_DCAP_QVL" \
               --build-arg SAMPLE_EXTRA_RUNTIME_PACKAGES="$SAMPLE_EXTRA_RUNTIME_PACKAGES" \
+              --build-arg SAMPLE_CCACHE="$SAMPLE_CCACHE" \
               $SGX_VERSION_ARG \
               -t sgx_sample -f - ./
+}
+
+# Build the image, restoring/saving the optional sample ccache around it (SAMPLE_CCACHE_DIR).
+build_sample() {
+    sd_ccache_import
+    sd_retry "$BUILD_TRIES" build_image
+    sd_ccache_export
 }
 
 run_sample() {
@@ -59,7 +67,7 @@ run_sample() {
 }
 
 case "$STAGE" in
-    build) sd_retry "$BUILD_TRIES" build_image ;;
+    build) build_sample ;;
     run)   run_sample ;;
-    all)   sd_retry "$BUILD_TRIES" build_image; run_sample ;;
+    all)   build_sample; run_sample ;;
 esac

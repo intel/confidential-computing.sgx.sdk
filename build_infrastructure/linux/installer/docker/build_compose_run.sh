@@ -35,6 +35,7 @@ build_sample_image() {
               --build-arg INSTALL_DCAP_QPL="$INSTALL_DCAP_QPL" \
               --build-arg INSTALL_DCAP_QVL="$INSTALL_DCAP_QVL" \
               --build-arg SAMPLE_EXTRA_RUNTIME_PACKAGES="$SAMPLE_EXTRA_RUNTIME_PACKAGES" \
+              --build-arg SAMPLE_CCACHE="$SAMPLE_CCACHE" \
               $SGX_VERSION_ARG \
               -t sgx_sample -f - ./
 }
@@ -51,7 +52,10 @@ build_aesm_image() {
 }
 
 build_images() {
+    # Restore/save the optional sample ccache around the sample build (SAMPLE_CCACHE_DIR).
+    sd_ccache_import
     sd_retry "$BUILD_TRIES" build_sample_image
+    sd_ccache_export
 
     # Out-of-process quoting (HW + USE_AESM) also needs a separate AESM image; SIM and in-process
     # quoting do not.

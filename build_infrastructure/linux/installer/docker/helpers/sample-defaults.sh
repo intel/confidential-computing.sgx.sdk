@@ -12,7 +12,7 @@
 #
 # Resolved outputs (exported in the sourcing shell): SAMPLE_NAME, SGX_MODE, QUOTE_PROVIDER,
 # COLLATERAL_PROVIDER, USE_AESM, INSTALL_DCAP_QPL, INSTALL_DCAP_QVL,
-# SAMPLE_EXTRA_RUNTIME_PACKAGES, SGX_VERSION_ARG, SGX_OVERRIDE_SDK_INSTALLER_PATH,
+# SAMPLE_EXTRA_RUNTIME_PACKAGES, SAMPLE_CCACHE, SGX_VERSION_ARG, SGX_OVERRIDE_SDK_INSTALLER_PATH,
 # SGX_OVERRIDE_LOCAL_REPO_TGZ_PATH, SGX_OVERRIDE_LOCAL_PACKAGES_TGZ_PATH.
 #
 # Behavior: callers may pre-set knobs and this resolver applies those values when valid;
@@ -20,7 +20,8 @@
 # COLLATERAL_PROVIDER (0 for 'none', 1 otherwise).
 #
 # Provides (docker run flag builders, consumed by build_and_run_sample_docker.sh): sd_tty_flags(),
-# sd_enclave_flags(), sd_provision_flags(), sd_aesm_flags().
+# sd_enclave_flags(), sd_provision_flags(), sd_aesm_flags(); and (for both run scripts' sample
+# build) sd_ccache_import(), sd_ccache_export().
 
 # Shared local-artifact helpers: sd_die(), SGX_VERSION_ARG, the SGX_OVERRIDE_* knobs, and
 # sd_stage_local_artifacts()/sd_cleanup_local_artifacts(). Keep this first -- sd_die is used below.
@@ -119,6 +120,22 @@ case "$QUOTE_PROVIDER" in
         [ "$USE_AESM" = "1" ] || sd_die "QUOTE_PROVIDER='$QUOTE_PROVIDER' is out-of-process and requires USE_AESM=1" || return $? ;;
 esac
 
+# --- 7. Optional sample compiler cache (opt-in) --------------------------------------------------
+# SAMPLE_CCACHE_DIR (a host dir to restore/save the cache) implies SAMPLE_CCACHE=1.
+[ -n "$SAMPLE_CCACHE_DIR" ] && SAMPLE_CCACHE="${SAMPLE_CCACHE:-1}"
+SAMPLE_CCACHE="${SAMPLE_CCACHE:-0}"
+case "$SAMPLE_CCACHE" in
+    0|1) ;;
+    *) sd_die "invalid SAMPLE_CCACHE='$SAMPLE_CCACHE' (expected 0|1)" || return $? ;;
+esac
+if [ -n "$SAMPLE_CCACHE_DIR" ] && [ "$SAMPLE_CCACHE" != "1" ]; then
+    sd_die "SAMPLE_CCACHE_DIR requires SAMPLE_CCACHE=1" || return $?
+fi
+# Saving replaces the dir wholesale, so refuse the filesystem root.
+case "$SAMPLE_CCACHE_DIR" in
+    /|//*) sd_die "SAMPLE_CCACHE_DIR must be a dedicated directory, not '$SAMPLE_CCACHE_DIR'" || return $? ;;
+esac
+
 # --- Summary -----------------------------------------------------------------------------------
 # Echo the resolved choices so the sourcing run script shows what it is about to build/run. Goes to
 # stderr to never contaminate a caller's command substitution of the emitted *_ARGS strings.
@@ -143,7 +160,9 @@ sd_pkgs_src='<none>'
         'SGX_VERSION'                          "${SGX_VERSION:-<rolling latest>}" \
         'SGX_OVERRIDE_SDK_INSTALLER_PATH'      "$sd_sdk_src" \
         'SGX_OVERRIDE_LOCAL_REPO_TGZ_PATH'     "$sd_repo_src" \
-        'SGX_OVERRIDE_LOCAL_PACKAGES_TGZ_PATH' "$sd_pkgs_src"
+        'SGX_OVERRIDE_LOCAL_PACKAGES_TGZ_PATH' "$sd_pkgs_src" \
+        'SAMPLE_CCACHE'                        "$SAMPLE_CCACHE" \
+        'SAMPLE_CCACHE_DIR'                    "${SAMPLE_CCACHE_DIR:-<none>}"
     printf '%s\n' '-----------------------------------------'
 } >&2
 
@@ -188,3 +207,28 @@ sd_aesm_flags() {
     printf -- '-v %s:/var/run/aesmd --env SGX_AESM_ADDR=/var/run/aesmd/aesm.socket' "${AESM_SOCKET_DIR:-aesmd-socket}"
 }
 
+
+# --- Sample ccache restore/save (SAMPLE_CCACHE_DIR) ----------------------------------------------
+# Seed the daemon's sample ccache mount from SAMPLE_CCACHE_DIR before the sample build, and write it
+# back afterwards, via the Dockerfile's ccache_import / ccache_export stages. Best effort: a failure
+# only warns, since the cache is an optimization. No-ops unless SAMPLE_CCACHE_DIR is set.
+sd_ccache_import() {
+    [ -n "$SAMPLE_CCACHE_DIR" ] || return 0
+    mkdir -p "$SAMPLE_CCACHE_DIR" || { echo "WARNING: cannot create SAMPLE_CCACHE_DIR; ccache not restored" >&2; return 0; }
+    sd_dockerfile | trace_run docker build --target ccache_import \
+        --build-arg CCACHE_SYNC_NONCE="$(date +%s)-$$" -o type=cacheonly -f - "$SAMPLE_CCACHE_DIR" ||
+        echo "WARNING: ccache restore from SAMPLE_CCACHE_DIR failed; building with the daemon's cache" >&2
+}
+
+sd_ccache_export() {
+    [ -n "$SAMPLE_CCACHE_DIR" ] || return 0
+    sd_cc_tmp=$(mktemp -d "${SAMPLE_CCACHE_DIR%/}.tmp.XXXXXX") ||
+        { echo "WARNING: cannot create a temp dir next to SAMPLE_CCACHE_DIR; ccache not saved" >&2; return 0; }
+    if sd_dockerfile | trace_run docker build --target ccache_export \
+        --build-arg CCACHE_SYNC_NONCE="$(date +%s)-$$" -o "type=local,dest=$sd_cc_tmp" -f - "$sd_cc_tmp" &&
+        rm -rf "$SAMPLE_CCACHE_DIR" && mv "$sd_cc_tmp" "$SAMPLE_CCACHE_DIR"; then
+        return 0
+    fi
+    rm -rf "$sd_cc_tmp"
+    echo "WARNING: ccache save to SAMPLE_CCACHE_DIR failed" >&2
+}
