@@ -222,7 +222,9 @@ sd_ccache_import() {
 
 sd_ccache_export() {
     [ -n "$SAMPLE_CCACHE_DIR" ] || return 0
-    sd_cc_tmp=$(mktemp -d "${SAMPLE_CCACHE_DIR%/}.tmp.XXXXXX") ||
+    # Stage beside the cache, never inside it: it is replaced wholesale below. dirname/basename
+    # drop any number of trailing slashes, whereas ${VAR%/} only drops one.
+    sd_cc_tmp=$(mktemp -d "$(dirname -- "$SAMPLE_CCACHE_DIR")/$(basename -- "$SAMPLE_CCACHE_DIR").tmp.XXXXXX") ||
         { echo "WARNING: cannot create a temp dir next to SAMPLE_CCACHE_DIR; ccache not saved" >&2; return 0; }
     if sd_dockerfile | trace_run docker build --target ccache_export \
         --build-arg CCACHE_SYNC_NONCE="$(date +%s)-$$" -o "type=local,dest=$sd_cc_tmp" -f - "$sd_cc_tmp" &&
