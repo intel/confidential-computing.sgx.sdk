@@ -19,6 +19,7 @@ opt_check_failed:
 	@echo "ERROR: Please go to top directory and run 'make preparation' to prepare the optimized libraries before compiling."
 	@echo "	   If you want to build IPP Crypto libraries from source, please run 'make preparation' and then 'make ipp' to build them."
 	@echo "	   Otherwise, run 'make preparation USE_PREBUILT_IPP=yes' to download the prebuilt IPP Crypto libraries."
+	@echo "	   Offline (OFFLINE_BUILD=1), place the prebuilt archive in the top directory first; see README.md, 'Offline builds'."
 	@echo "Exiting......"
 	@exit 3
 

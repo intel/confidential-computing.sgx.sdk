@@ -22,6 +22,7 @@ tips:
 	@echo "     3. If you want to build other targets, please also follow README.md in same directory"
 	@echo "     ----------------------------------------------------------------"
 	@echo "     Prerequisite: run \"make preparation\" to prepare the source code before building other targets."
+	@echo "     For a build without network access, pass OFFLINE_BUILD=1 to every make command (see README.md)."
 	@echo "     ----------------------------------------------------------------"	
 	@echo "     Other targets:"
 	@echo "        1) make release           : build all install packages for release (SDK and PSW components). Packaging type (DEB/RPM) is auto-detected (override via \$$RELEASE_PKG_FORMAT)"
@@ -36,31 +37,55 @@ tips:
 	@echo "       10) make [deb|rpm]_libsgx_headers_pkg  : build the deb/rpm packages for libsgx-headers development package"
 	@echo "     ----------------------------------------------------------------"
 
+IPP_LIB_DIR := external/ippcp_internal/lib/linux/intel64
+IPP_SRC_PROBE := external/ippcp_internal/ipp-crypto/CMakeLists.txt
+
+# Offline with USE_PREBUILT_IPP unset: prebuilt if `download_prebuilt.sh --check` finds one
+# locally, else build from source. Deferred and memoized: only the preparation recipe probes.
+ifeq ($(OFFLINE_BUILD)-$(origin USE_PREBUILT_IPP),1-undefined)
+IPP_OFFLINE_AUTO := 1
+USE_PREBUILT_IPP = $(eval USE_PREBUILT_IPP := $(if $(shell $(ROOT_DIR)/build_infrastructure/download_prebuilt.sh --check && echo ok),yes,no))$(USE_PREBUILT_IPP)
+endif
 USE_PREBUILT_IPP ?= yes
 
 preparation: dcap_prebuilts clean_legacy_emm_links
+ifeq ($(OFFLINE_BUILD),1)
+# Offline: no submodule update; each step below fails if its source is missing.
+	@echo "OFFLINE_BUILD=1: not updating git submodules; using the sources already in the tree."
+else
 # As SDK build needs to clone and patch openmp, we cannot support the mode that download the source from github as zip.
 # Only enable the download from git
 	git submodule update --init --recursive
+endif
 # openmp prep (fetch + patch openmp_code in place) is self-contained in its own Makefile.
 	$(MAKE) -C external/openmp preparation
 
 # protobuf prep (patch protobuf_code + abseil-cpp in place) is self-contained in its own Makefile.
 	$(MAKE) -C external/protobuf preparation
+# sgx-emm prep (fetch emm_src if missing) is self-contained in its own Makefile.
+	$(MAKE) -C external/sgx-emm preparation
 # cbor prep (patch libcbor in place) is self-contained in its own Makefile; archives build later during 'make sdk'.
 	$(MAKE) -C external/cbor preparation
 # ipp-crypto prep (patch in place) is self-contained in its own Makefile; built only by 'make ipp'.
-	$(MAKE) -C external/ippcp_internal preparation
+# Offline with prebuilt IPP its source is optional (only 'make ipp' needs it).
+# Shell conditionals, not ifeq, keep the USE_PREBUILT_IPP probe deferred.
+	@if [ "$(OFFLINE_BUILD)-$(USE_PREBUILT_IPP)" = 1-yes ] && [ ! -f $(IPP_SRC_PROBE) ]; then \
+		echo "NOTE: $(dir $(IPP_SRC_PROBE)) is absent; skipped, as prebuilt IPP Crypto is in use (only 'make ipp' needs it)."; \
+	else \
+		echo "$(MAKE) -C external/ippcp_internal preparation"; \
+		$(MAKE) -C external/ippcp_internal preparation; \
+	fi
 # libcxxrt prep (patch libcxxrt_code in place) is self-contained in its own Makefile.
 	$(MAKE) -C external/libcxxrt preparation
-ifeq ($(USE_PREBUILT_IPP), yes)
-	./build_infrastructure/download_prebuilt.sh
-	@echo "Preparation finished. NOTE: prebuilt IPP Crypto libraries downloaded."
-	@echo "If you want to compile IPP Crypto libraries from source, run \"make preparation USE_PREBUILT_IPP=no\""
-else
-	./build_infrastructure/download_prebuilt.sh no_prebuilt_ipp
-	@echo "Preparation finished. NOTE: IPP Crypto libraries need to be built from source. Run 'make ipp' to build them or use one of the '*_from_source' targets."
-endif
+	@if [ "$(USE_PREBUILT_IPP)" = yes ]; then \
+		echo ./build_infrastructure/download_prebuilt.sh; \
+		./build_infrastructure/download_prebuilt.sh || exit 1; \
+		echo "Preparation finished. NOTE: IPP Crypto libraries are in place in $(IPP_LIB_DIR)."; \
+		echo "If you want to compile IPP Crypto libraries from source, run \"make preparation USE_PREBUILT_IPP=no\""; \
+	else \
+		[ -z "$(IPP_OFFLINE_AUTO)" ] || echo "NOTE: OFFLINE_BUILD=1 and no usable prebuilt IPP Crypto libraries were found, so they will be built from source."; \
+		echo "Preparation finished. NOTE: IPP Crypto libraries need to be built from source. Run 'make ipp' to build them or use one of the '*_from_source' targets."; \
+	fi
 
 dcap_prebuilts:
 	./build_infrastructure/download_prebuilt_dcap.sh
@@ -100,8 +125,11 @@ servtd_attest:
 	$(MAKE) -C sdk/ servtd_attest SERVTD_ATTEST=1
 
 servtd_attest_preparation: clean_legacy_emm_links
+ifneq ($(OFFLINE_BUILD),1)
 # Only enable the download from git
 	git submodule update --init --recursive external/sgx-emm/emm_src external/libcxxrt/libcxxrt_code
+endif
+	$(MAKE) -C external/sgx-emm preparation
 	$(MAKE) -C external/libcxxrt preparation
 
 # Each flavour configures into its own build_<variant>/ and install_<variant>/
@@ -250,13 +278,21 @@ distclean:
 	$(MAKE) clean
 	# Cleanup
 	$(RM) -r 'Intel redistributable binary.txt' Master_EULA_for_Intel_Sw_Development_Products.pdf redist.txt
-	find external/ippcp_internal/inc/ -name '*.h' ! -name 'sgx_ippcp.h' -delete
-	$(RM) -rf external/ippcp_internal/lib/ external/ippcp_internal/license
 	$(RM) -rf external/toolset
+ifeq ($(OFFLINE_BUILD),1)
+# Offline: keep what could not be fetched again (submodule sources, unpacked prebuilts).
+	@echo "NOTE: OFFLINE_BUILD=1: keeping the submodule sources and the unpacked prebuilts"
+	@echo "      (prebuilt/, external/ippcp_internal/{inc,lib,license}), as they could not be re-fetched."
+	@echo "      To reset the patched submodules (needs their git metadata), run"
+	@echo "      'make preparation OFFLINE_BUILD=1 PREPARATION_FORCE_PATCH=1'."
+else
+	find external/ippcp_internal/inc/ -name '*.h' ! -name 'sgx_ippcp.h' -delete
+	$(RM) -rf external/ippcp_internal/lib/ external/ippcp_internal/license external/ippcp_internal/.prebuilt-*.sha256
 	$(RM) -rf prebuilt
 	git submodule deinit  --all -f
 	$(RM) -rf external/openmp/openmp_code external/protobuf/protobuf_code
 	git submodule update --init --recursive
+endif
 
 # Repo-wide `test` and `coverage`. Included down here, not next to buildenv.mk:
 # the file defines a `coverage` target, which would become the default goal.

@@ -37,6 +37,7 @@ external/ippcp_internal/inc/ippcpversion.h
 external/ippcp_internal/inc/ippversion.h
 external/ippcp_internal/inc/fips_cert.h
 external/ippcp_internal/license/
+external/ippcp_internal/.prebuilt-*.sha256
 redist.txt
 
 # Downloaded (prebuilts and sources)

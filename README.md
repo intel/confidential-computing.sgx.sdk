@@ -15,6 +15,7 @@ Intel&reg; Software Guard Extensions SDK for Linux\* OS
     - [Prerequisites](#prerequisites)
     - [Build the Intel® SGX SDK](#build-the-intel-sgx-sdk)
     - [Build the Intel® SGX Enclave Runtime Packages](#build-the-intel-sgx-enclave-runtime-packages)
+    - [Offline builds](#offline-builds)
   - [Installation](#installation)
     - [Install the Intel® SGX SDK](#install-the-intel-sgx-sdk)
     - [Install the Intel® SGX Enclave Runtime Packages](#install-the-intel-sgx-enclave-runtime-packages)
@@ -191,7 +192,8 @@ Building
       https://github.com/intel/confidential-computing.sgx.sdk.git sgx-sdk
   cd sgx-sdk && make preparation
   ```
-  `make preparation` initialises git submodules, applies patches, and runs `build_infrastructure/download_prebuilt.sh` to fetch prebuilt binaries.
+  `make preparation` initialises git submodules, applies patches, and fetches prebuilt binaries: the IPP Crypto libraries (`build_infrastructure/download_prebuilt.sh`; skipped with `USE_PREBUILT_IPP=no`, after which `make ipp` builds them from source) and the OpenSSL prebuilt from the DCAP release (`build_infrastructure/download_prebuilt_dcap.sh`).
+  To prepare without network access, see [Offline builds](#offline-builds).
   If you prefer to initialise submodules manually, do so before running `make preparation`:
   ```bash
   git submodule update --init --recursive
@@ -303,6 +305,37 @@ The SGX enclave runtime (`libsgx-urts`, `libsgx-enclave-common`) lives in `encla
   ```bash
   make enclave_runtime
   ```
+
+### Offline builds
+Pass `OFFLINE_BUILD=1` to run `make preparation`, and every build target after it, without network access, e.g. in a distribution's package build.
+Nothing is then fetched or downloaded: each step works from what is already in the tree, and one that would need the network stops with an error naming what is missing.
+Pass the flag to every `make` command (or `export OFFLINE_BUILD=1`), so that a missing source fails the build rather than being fetched.
+
+```bash
+git submodule update --init --recursive   # while still online, or provide the sources as below
+make preparation OFFLINE_BUILD=1
+make ipp OFFLINE_BUILD=1                  # only when IPP Crypto is built from source
+make sdk_install_pkg OFFLINE_BUILD=1
+```
+
+What has to be in place beforehand:
+
+- **Submodule sources** — checked out by `git submodule update --init --recursive`, or extracted from source archives into the submodule paths at the pinned commits (`git submodule status`); a tree without git metadata works too.
+  Patching them still needs the `git` command, but no network.
+  Required: `external/openmp/openmp_code`, `external/protobuf/{protobuf_code,abseil-cpp}`, `external/sgx-emm/emm_src`, `external/cbor/libcbor` and `external/libcxxrt/libcxxrt_code`;
+  `external/ippcp_internal/ipp-crypto` only when building IPP Crypto from source, and `external/gtest/src` only for `make test`.
+- **IPP Crypto** — a prebuilt archive is used if present: `optimized_libs_<version>.tar.gz` and its `SHA256SUM_prebuilt_<version>.cfg`, as published at the URL in `build_infrastructure/download_prebuilt.sh`, placed in the repository root.
+
+  | `USE_PREBUILT_IPP` | With `OFFLINE_BUILD=1` |
+  |---|---|
+  | unset | Prebuilt if available (the archive above, or an intact earlier unpack of it), otherwise built from source |
+  | `yes` | Prebuilt required; preparation fails if it is not available |
+  | `no`  | Built from source by `make ipp` (or a `*_from_source` target) |
+- **OpenSSL prebuilt** — required, as the SDK builds against its headers and static `libcrypto`. Place `prebuilt_dcap_<version>.tar.gz` and `SHA256SUM_prebuilt_dcap_<version>.cfg` (see `build_infrastructure/download_prebuilt_dcap.sh`) in the repository root, or keep an intact earlier unpack of it; with neither, preparation fails.
+
+Archives placed in the repository root are checksum-verified, unpacked, and left in place.
+Each unpack records the sha256 of every file it unpacked (a `.sha256` manifest named after the archive), and only an intact one is reused: an unpack from another release, a changed file, or a tree from before this record existed needs the archive placed once more, or one online `make preparation`.
+`make distclean OFFLINE_BUILD=1` keeps the submodule sources and the unpacked prebuilts, as they could not be fetched again.
 
 Installation
 ------------

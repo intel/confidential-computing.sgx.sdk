@@ -33,6 +33,14 @@ export PKG_OUT_ROOT_DIR
 FLATTEN_PKG_OUT_DIR    ?= 0
 export FLATTEN_PKG_OUT_DIR
 
+# OFFLINE_BUILD=1: never reach the network; a step that needs a fetch fails instead.
+# Exported to sub-makes and build_infrastructure/ scripts. See README.md, "Offline builds".
+OFFLINE_BUILD          ?= 0
+ifneq ($(words $(OFFLINE_BUILD))-$(filter-out 0 1,$(OFFLINE_BUILD)),1-)
+  $(error OFFLINE_BUILD must be 0 or 1, got '$(OFFLINE_BUILD)')
+endif
+export OFFLINE_BUILD
+
 
 #--------------------------------------------------------------------------------------
 # Function: get_distr_info

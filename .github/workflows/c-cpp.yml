@@ -76,7 +76,7 @@ jobs:
           # masquerade lives in /usr/lib64/ccache there). pkg-type/psw-pkg-target pick the deb vs
           # rpm packaging flow.
           - os-name: Ubuntu
-            container-image: ''
+            container: ''
             pkg-type: deb
             psw-pkg-target: deb
             build-deps: |
@@ -144,7 +144,10 @@ jobs:
             # The memory-aware -j step below caps parallelism to the container's cgroup budget:
             # gcc 14 at -O2 -D_FORTIFY_SOURCE=3 has a high peak RSS/TU, so a naive -j$(nproc)
             # overshoots the small (no-swap) cgroup and wedges the build in reclaim.
-            container-image: quay.io/centos/centos:stream10
+            container:
+              image: quay.io/centos/centos:stream10
+              # For the offline build step: Docker denies `unshare -n` even to root otherwise.
+              options: --cap-add=SYS_ADMIN
             pkg-type: rpm
             psw-pkg-target: rpm_psw_pkg
             build-deps: |
@@ -179,14 +182,14 @@ jobs:
                 done
               }
               dnf_install gcc gcc-c++ make automake autoconf libtool
-              dnf_install redhat-rpm-config openssl-devel wget rpm-build git cmake perl python3 which python-unversioned-command file tar gzip
+              dnf_install redhat-rpm-config openssl-devel wget rpm-build git cmake perl python3 which python-unversioned-command file tar gzip util-linux
               # OCaml + ocamlbuild and ccache are not in the default stream10 repos -> EPEL / CRB.
               dnf_install epel-release 'dnf-command(config-manager)'
               dnf config-manager --set-enabled crb
               dnf_install ocaml ocaml-ocamlbuild ccache
 
-    # Empty container-image (Ubuntu) -> null -> runs directly on the host runner.
-    container: ${{ matrix.container-image || null }}
+    # Empty container (Ubuntu) -> null -> runs directly on the host runner.
+    container: ${{ matrix.container || null }}
 
     steps:
     # Prereqs first: on the CentOS container `git` must exist before checkout pulls submodules.
@@ -203,7 +206,7 @@ jobs:
     # CentOS container doesn't inherit that config, so `make preparation` (git
     # submodule) trips git's dubious-ownership guard. Re-assert it in-container.
     - name: Mark workspace safe for git
-      if: ${{ matrix.container-image != '' }}
+      if: ${{ matrix.container }}
       shell: bash
       run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
     - name: Resolve ccache options
@@ -316,7 +319,26 @@ jobs:
         echo "make jobs: ${jobs:-serial}"
         # 'preparation' stays serial: it does git submodule / patch work.
         make preparation
-        make $jobs sdk_install_pkg
+        # Re-prepare and build in a loopback-only network namespace, so any fetch fails the job.
+        # Unprivileged if user namespaces are allowed, else sudo (host) or root (container).
+        offline() {
+          if [ "$(id -u)" = 0 ]; then
+            unshare -n -- "$@"
+          elif unshare -rn true 2>/dev/null; then
+            unshare -rn -- "$@"
+          else
+            sudo -n -E env "PATH=$PATH" unshare -n -- \
+              setpriv --reuid="$(id -u)" --regid="$(id -g)" --init-groups -- "$@"
+          fi
+        }
+        # Assert the sandbox works and is offline (a failing `offline` would pass the probe).
+        offline true || { echo "::error::cannot create a network namespace for the offline build"; exit 1; }
+        if offline bash -c 'exec 3<>/dev/tcp/github.com/443' 2>/dev/null; then
+          echo "::error::the network is still reachable inside the offline sandbox"
+          exit 1
+        fi
+        offline make preparation OFFLINE_BUILD=1
+        offline make $jobs sdk_install_pkg OFFLINE_BUILD=1
 
     - name: Build PSW packages (${{ matrix.pkg-type }})
       shell: bash
