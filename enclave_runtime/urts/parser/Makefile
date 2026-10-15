@@ -56,7 +56,7 @@ TARGET := libenclaveparser.a
 CXXFLAGS += -fPIC
 
 ifneq ($(HOST_OS), darwin)
-  CXXFLAGS += -Werror
+  CXXFLAGS += $(WERROR_FLAG)
 endif
 
 CXXFLAGS += -I$(COMMON_DIR)/inc/         \

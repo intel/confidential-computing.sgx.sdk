@@ -31,8 +31,8 @@
 
 include ../../../../buildenv.mk
 
-ASFLAGS  += -Werror $(CFLAGS)
-CPPFLAGS += -Werror -I$(COMMON_DIR)/inc/internal
+ASFLAGS  += $(WERROR_FLAG) $(CFLAGS)
+CPPFLAGS += $(WERROR_FLAG) -I$(COMMON_DIR)/inc/internal
 
 OBJDIR := $(BUILD_DIR)/obj/sim_assembly
 OBJS := $(addprefix $(OBJDIR)/, lowlib.o sgxsim.o)

@@ -36,7 +36,7 @@ INCLUDE += -I. \
            -I$(COMMON_DIR)/inc/internal \
            -I$(COMMON_DIR)/inc
 
-CXXFLAGS += -fPIC -fno-rtti -Werror $(INCLUDE) $(CET_FLAGS)
+CXXFLAGS += -fPIC -fno-rtti $(WERROR_FLAG) $(INCLUDE) $(CET_FLAGS)
 
 SRC := $(wildcard *.cpp)
 OBJDIR := $(BUILD_DIR)/obj/sgx_uprotected_fs

@@ -22,7 +22,7 @@ CPPFLAGS += -I$(COMMON_DIR)/inc/         \
             -I$(LINUX_ENCLAVE_RUNTIME_DIR)/urts      \
             -I$(LINUX_ENCLAVE_RUNTIME_DIR)/urts/linux
 
-CXXFLAGS += -Werror -fPIC $(CET_FLAGS)
+CXXFLAGS += $(WERROR_FLAG) -fPIC $(CET_FLAGS)
 
 OBJDIR := $(BUILD_DIR)/obj/sim_uinst
 

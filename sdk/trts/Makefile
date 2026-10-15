@@ -20,12 +20,12 @@ CPPFLAGS += -I$(COMMON_DIR)/inc          \
 
 # Trusted code: the enclave flag sets from buildenv.mk extend the base ones here.
 CXXFLAGS += $(ENCLAVE_CXXFLAGS) \
-            -Werror         \
+            $(WERROR_FLAG) \
             -fno-exceptions \
             -fno-rtti
 
 CFLAGS   += $(ENCLAVE_CFLAGS) \
-            -Werror
+            $(WERROR_FLAG)
 
 # trts_nsp.cpp initialises the stack guard, so it builds without the stack protector.
 TCXXFLAGS := $(patsubst -fstack-protector%,-fno-stack-protector,$(CXXFLAGS))

@@ -35,7 +35,7 @@ include $(TOP_DIR)/buildenv.mk
 # Per-variant object directory (BUILD_DIR is set per-variant in buildenv.mk)
 OBJDIR := $(BUILD_DIR)/obj/ec_dh_lib
 
-CXXFLAGS += -Werror
+CXXFLAGS += $(WERROR_FLAG)
 
 INCLUDE += -I$(COMMON_DIR)/inc/tlibc                          \
            -I$(COMMON_DIR)/inc/internal                       \

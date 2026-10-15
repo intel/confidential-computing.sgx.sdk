@@ -28,7 +28,7 @@ INCLUDE += -I$(COMMON_DIR)                                              \
            -I$(CERT_UTIL_DIR)
 
 
-CXXFLAGS += $(COMMON_LDFLAGS) -fPIC -Werror -Wno-unused-parameter
+CXXFLAGS += $(COMMON_LDFLAGS) -fPIC $(WERROR_FLAG) -Wno-unused-parameter
 
 
 vpath %.cpp .. $(COMMON_DIR)/src $(CERT_UTIL_DIR)

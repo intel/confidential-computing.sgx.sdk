@@ -36,7 +36,7 @@ OBJDIR := $(BUILD_DIR)/obj/tsetjmp
 
 CFLAGS   += $(ENCLAVE_CFLAGS)
 ASFLAGS  := $(CFLAGS)
-CXXFLAGS += $(ENCLAVE_CXXFLAGS) -fno-exceptions -fno-rtti -Werror
+CXXFLAGS += $(ENCLAVE_CXXFLAGS) -fno-exceptions -fno-rtti $(WERROR_FLAG)
 
 CPPFLAGS += -I.                                \
             -I$(COMMON_DIR)/inc                \

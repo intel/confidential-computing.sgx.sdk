@@ -23,6 +23,7 @@ tips:
 	@echo "     ----------------------------------------------------------------"
 	@echo "     Prerequisite: run \"make preparation\" to prepare the source code before building other targets."
 	@echo "     For a build without network access, pass OFFLINE_BUILD=1 to every make command (see README.md)."
+	@echo "     To keep compiler warnings from failing the build (e.g. with a newer compiler), pass WERROR=0 (see README.md)."
 	@echo "     ----------------------------------------------------------------"	
 	@echo "     Other targets:"
 	@echo "        1) make release           : build all install packages for release (SDK and PSW components). Packaging type (DEB/RPM) is auto-detected (override via \$$RELEASE_PKG_FORMAT)"

@@ -19,7 +19,7 @@ CPPFLAGS += -I$(COMMON_DIR)/inc/           \
             -I$(LINUX_ENCLAVE_RUNTIME_DIR)/urts/linux  \
             -I$(LINUX_SDK_DIR)/selib
 
-CXXFLAGS += $(ENCLAVE_CXXFLAGS) -Werror -fno-exceptions -fno-rtti
+CXXFLAGS += $(ENCLAVE_CXXFLAGS) $(WERROR_FLAG) -fno-exceptions -fno-rtti
 
 OBJDIR := $(BUILD_DIR)/obj/sim_tinst
 

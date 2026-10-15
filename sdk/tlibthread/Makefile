@@ -6,7 +6,7 @@
 
 include ../../buildenv.mk
 
-CXXFLAGS += $(ENCLAVE_CXXFLAGS) -Werror -fno-exceptions -fno-rtti
+CXXFLAGS += $(ENCLAVE_CXXFLAGS) $(WERROR_FLAG) -fno-exceptions -fno-rtti
 
 # Per-variant object directory (BUILD_DIR is set per-variant in buildenv.mk)
 OBJDIR := $(BUILD_DIR)/obj/tlibthread

@@ -22,7 +22,7 @@ INCLUDES := -I..                                                   \
             -I$(PREBUILT_OPENSSL_DIR)/inc
 
 
-CXXFLAGS += -Wall -fPIC $(INCLUDES) -Werror $(CET_FLAGS)
+CXXFLAGS += -Wall -fPIC $(INCLUDES) $(WERROR_FLAG) $(CET_FLAGS)
 CFLAGS := $(filter-out -fPIC -Werror, $(CFLAGS)) -Wall $(INCLUDES) $(CET_FLAGS)
 
 
@@ -80,7 +80,7 @@ $(OBJDIR)/licensing_sim.o: ../licensing_sim.cpp | $(OBJDIR)
 $(OBJDIR)/quoting_sim.o: CXXFLAGS += -Wno-deprecated-declarations
 
 $(OBJDIR)/%.o: %.c | $(OBJDIR)
-	$(CC) $(CFLAGS) -Werror -fPIC -c $< -o $@
+	$(CC) $(CFLAGS) $(WERROR_FLAG) -fPIC -c $< -o $@
 
 $(OBJDIR)/%.o: %.cpp | $(OBJDIR)
 	$(CXX) $(CXXFLAGS) $(CPPFLAGS) -c $< -o $@

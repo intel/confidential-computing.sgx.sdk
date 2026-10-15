@@ -33,7 +33,7 @@
 include ../../buildenv.mk
 
 
-CXXFLAGS += -fno-rtti -fno-exceptions -fPIC -Werror
+CXXFLAGS += -fno-rtti -fno-exceptions -fPIC $(WERROR_FLAG)
 
 CPPFLAGS := -isystem $(SGX_IPP_INC) \
             -I$(COMMON_DIR)/inc/internal/           

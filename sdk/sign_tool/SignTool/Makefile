@@ -6,7 +6,7 @@
 
 include ../../../buildenv.mk
 
-FLAGS = -fpie -Werror $(CET_FLAGS)
+FLAGS = -fpie $(WERROR_FLAG) $(CET_FLAGS)
 
 ifdef DEBUG
 FLAGS += -DSE_DEBUG_LEVEL=SE_TRACE_DEBUG

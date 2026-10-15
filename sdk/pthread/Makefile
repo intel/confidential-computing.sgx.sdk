@@ -10,7 +10,7 @@ include ../../buildenv.mk
 # Per-variant object directory (BUILD_DIR is set per-variant in buildenv.mk)
 OBJDIR := $(BUILD_DIR)/obj/pthread
 
-CXXFLAGS += $(ENCLAVE_CXXFLAGS) -Werror -fno-exceptions -fno-rtti
+CXXFLAGS += $(ENCLAVE_CXXFLAGS) $(WERROR_FLAG) -fno-exceptions -fno-rtti
 
 #libsgx_pthread.a must be built with -fpic option, or pthread will crash in SIM mode
 CXXFLAGS := $(subst -fpie,, $(CXXFLAGS))

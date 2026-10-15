@@ -34,7 +34,7 @@ include ../../../buildenv.mk
 # Per-variant object directory (BUILD_DIR is set per-variant in buildenv.mk)
 OBJDIR := $(BUILD_DIR)/obj/tseal
 
-CXXFLAGS += $(ENCLAVE_CXXFLAGS) -Werror -fno-rtti -fno-exceptions
+CXXFLAGS += $(ENCLAVE_CXXFLAGS) $(WERROR_FLAG) -fno-rtti -fno-exceptions
 
 CPPFLAGS := -I$(COMMON_DIR)/inc/                    \
             -I$(COMMON_DIR)/inc/internal/           \

@@ -41,9 +41,9 @@ CPPFLAGS += -I$(COMMON_DIR)/inc/         \
             -I$(SGX_EMM_INC_DIR)
 
 CFLAGS   += $(ENCLAVE_CFLAGS)
-ASFLAGS  := -DSE_SIM -Werror $(CFLAGS)
-CFLAGS   += -DSE_SIM -Werror -fasynchronous-unwind-tables
-CXXFLAGS += -DSE_SIM -Werror $(ENCLAVE_CXXFLAGS)\
+ASFLAGS  := -DSE_SIM $(WERROR_FLAG) $(CFLAGS)
+CFLAGS   += -DSE_SIM $(WERROR_FLAG) -fasynchronous-unwind-tables
+CXXFLAGS += -DSE_SIM $(WERROR_FLAG) $(ENCLAVE_CXXFLAGS)\
             -fno-exceptions -fno-rtti
 
 SIM_DIR    := $(CUR_DIR)/../..

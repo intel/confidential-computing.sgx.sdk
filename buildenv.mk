@@ -41,6 +41,16 @@ ifneq ($(words $(OFFLINE_BUILD))-$(filter-out 0 1,$(OFFLINE_BUILD)),1-)
 endif
 export OFFLINE_BUILD
 
+# WERROR=0: don't turn compiler warnings into errors (drops the blanket -Werror),
+# e.g. for a distribution build with a newer compiler. Default 1 keeps the strict
+# behavior. Targeted -Werror=<warning> flags are unaffected. See README.md.
+WERROR                 ?= 1
+ifneq ($(words $(WERROR))-$(filter-out 0 1,$(WERROR)),1-)
+  $(error WERROR must be 0 or 1, got '$(WERROR)')
+endif
+export WERROR
+WERROR_FLAG            := $(if $(filter 1,$(WERROR)),-Werror)
+
 
 #--------------------------------------------------------------------------------------
 # Function: get_distr_info

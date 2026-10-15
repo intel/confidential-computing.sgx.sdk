@@ -18,7 +18,7 @@ CPPFLAGS += -I$(COMMON_DIR)/inc/               \
             -I$(LINUX_ENCLAVE_RUNTIME_DIR)/urts            \
             -I$(LINUX_ENCLAVE_RUNTIME_DIR)/urts/linux
 
-CXXFLAGS += -fPIC -Werror $(CET_FLAGS)
+CXXFLAGS += -fPIC $(WERROR_FLAG) $(CET_FLAGS)
 
 OBJDIR := $(BUILD_DIR)/obj/sim_driver_api
 

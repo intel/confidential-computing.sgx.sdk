@@ -342,6 +342,19 @@ Archives placed in the repository root are checksum-verified, unpacked, and left
 Each unpack records the sha256 of every file it unpacked (a `.sha256` manifest named after the archive), and only an intact one is reused: an unpack from another release, a changed file, or a tree from before this record existed needs the archive placed once more, or one online `make preparation`.
 `make distclean OFFLINE_BUILD=1` keeps the submodule sources and the unpacked prebuilts, as they could not be fetched again.
 
+### Compiler warnings as errors
+By default the build passes `-Werror`, so any compiler warning fails it.
+A newer compiler than the ones validated here may emit warnings the code has not been adjusted for yet; to build anyway (e.g. in a distribution's package build), pass `WERROR=0`:
+
+```bash
+make sdk_install_pkg WERROR=0
+make enclave_runtime WERROR=0
+```
+
+`WERROR=0` drops only the blanket `-Werror`; the warnings are still reported, and targeted checks such as `-Werror=format-security` stay in force.
+Like `OFFLINE_BUILD`, it is exported to sub-makes, so pass it to every `make` command (or `export WERROR=0`).
+`WERROR=1` (the default) keeps the strict behavior.
+
 Installation
 ------------
 

@@ -16,10 +16,10 @@ CXXFLAGS += -DDISABLE_TRACE
 CFLAGS += -DDISABLE_TRACE
 endif
 
-CXXFLAGS += -fPIC -Werror -g
+CXXFLAGS += -fPIC $(WERROR_FLAG) -g
 CXXFLAGS += $(ADDED_INC)
 
-CFLAGS += -fPIC -Werror -g
+CFLAGS += -fPIC $(WERROR_FLAG) -g
 CFLAGS += $(ADDED_INC)
 
 INC += -I$(SGX_HEADER_DIR)                \

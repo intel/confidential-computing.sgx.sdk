@@ -38,7 +38,7 @@ CPPFLAGS := -I$(COMMON_DIR)/inc/internal \
             -I$(COMMON_DIR)/inc/tlibc    \
             -I$(SGX_IPP_INC)
 
-CXXFLAGS += $(ENCLAVE_CXXFLAGS) -fno-exceptions -fno-rtti -Werror
+CXXFLAGS += $(ENCLAVE_CXXFLAGS) -fno-exceptions -fno-rtti $(WERROR_FLAG)
 
 SGX_COMMON_CFLAGS += -DIPPCP_PREVIEW_ALL
 
@@ -51,7 +51,7 @@ ifeq ($(USE_CRYPTO_LIB), 0)
 $(error ERROR: the SGXSSL/OpenSSL sgx_tcrypto backend (USE_CRYPTO_LIB=0, selected via USE_OPT_LIBS=0) was removed in 2.31; Intel(R) IPP crypto is the only implementation. For OpenSSL crypto inside an enclave, link the standalone Intel(R) SGX SSL library (https://github.com/intel/intel-sgx-ssl) into your enclave instead.)
 endif
 
-CFLAGS += $(CPPFLAGS) $(ENCLAVE_CFLAGS) $(SGX_COMMON_CFLAGS) -fno-exceptions -fPIC -Werror
+CFLAGS += $(CPPFLAGS) $(ENCLAVE_CFLAGS) $(SGX_COMMON_CFLAGS) -fno-exceptions -fPIC $(WERROR_FLAG)
 SRCDIR := ipp
 
 LIB_NAME := libsgx_tcrypto_ipp.a

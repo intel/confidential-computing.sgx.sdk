@@ -36,7 +36,7 @@ include ../../../buildenv.mk
 # environment cannot redirect what `clean` removes.
 OBJDIR = $(BUILD_DIR)/obj/trts
 
-CFLAGS += -Werror $(ENCLAVE_CFLAGS)          \
+CFLAGS += $(WERROR_FLAG) $(ENCLAVE_CFLAGS)          \
           -I$(LINUX_SDK_DIR)/trts            \
           -I$(COMMON_DIR)/inc                \
           -I$(COMMON_DIR)/inc/internal       \
@@ -45,7 +45,7 @@ CFLAGS += -Werror $(ENCLAVE_CFLAGS)          \
           -I$(LINUX_SDK_DIR)/simulation/assembly/ \
           -I$(SGX_EMM_INC_DIR)
 
-CXXFLAGS += -Werror $(ENCLAVE_CXXFLAGS)      \
+CXXFLAGS += $(WERROR_FLAG) $(ENCLAVE_CXXFLAGS)      \
           -I$(LINUX_SDK_DIR)/trts            \
           -I$(COMMON_DIR)/inc                \
           -I$(COMMON_DIR)/inc/internal/      \

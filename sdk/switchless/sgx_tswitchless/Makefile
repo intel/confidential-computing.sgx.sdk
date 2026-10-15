@@ -32,7 +32,7 @@ SL_CFLAGS := $(CFLAGS)
 SL_CFLAGS += $(ENCLAVE_CFLAGS)
 SL_CFLAGS += -DSL_INSIDE_ENCLAVE
 SL_CFLAGS += -std=c11
-SL_CFLAGS += -Werror -Wno-redundant-decls
+SL_CFLAGS += $(WERROR_FLAG) -Wno-redundant-decls
 SL_CFLAGS += -I$(COMMON_DIR)/inc \
              -I$(COMMON_DIR)/inc/internal \
              -I$(COMMON_DIR)/inc/tlibc \
