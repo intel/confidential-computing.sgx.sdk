@@ -190,51 +190,52 @@ endif
 ######## App Objects ########
 
 App/Enclave_u.h: $(SGX_EDGER8R) Enclave/Enclave.edl
+	$(call SAY,GEN,=>,$@)
 	$(Q)cd App && $(SGX_EDGER8R) --untrusted ../Enclave/Enclave.edl --search-path ../Enclave --search-path $(SGX_SDK)/include
-	@echo "GEN  =>  $@"
 
 App/Enclave_u.c: App/Enclave_u.h
 
 App/Enclave_u.o: App/Enclave_u.c
+	$(call SAY,CC,<=,$<)
 	$(Q)$(CC) $(SGX_COMMON_CFLAGS) $(App_C_Flags) -c $< -o $@
-	@echo "CC   <=  $<"
 
 App/%.o: App/%.cpp  App/Enclave_u.h
+	$(call SAY,CXX,<=,$<)
 	$(Q)$(CXX) $(SGX_COMMON_CXXFLAGS) $(App_Cpp_Flags) -c $< -o $@
-	@echo "CXX  <=  $<"
 
 $(App_Name): App/Enclave_u.o $(App_Cpp_Objects)
+	$(call SAY,LINK,=>,$@)
 	$(Q)$(CXX) $^ -o $@ $(App_Link_Flags)
-	@echo "LINK =>  $@"
 
 ######## Enclave Objects ########
 
 Enclave/Enclave_t.h: $(SGX_EDGER8R) Enclave/Enclave.edl
+	$(call SAY,GEN,=>,$@)
 	$(Q)cd Enclave && $(SGX_EDGER8R) --trusted ../Enclave/Enclave.edl --search-path ../Enclave --search-path $(SGX_SDK)/include
-	@echo "GEN  =>  $@"
 
 Enclave/Enclave_t.c: Enclave/Enclave_t.h
 
 Enclave/Enclave_t.o: Enclave/Enclave_t.c
+	$(call SAY,CC,<=,$<)
 	$(Q)$(CC) $(SGX_COMMON_CFLAGS) $(Enclave_C_Flags) -c $< -o $@
-	@echo "CC   <=  $<"
 
 Enclave/%.o: Enclave/%.cpp Enclave/Enclave_t.h
+	$(call SAY,CXX,<=,$<)
 	$(Q)$(CXX) $(SGX_COMMON_CXXFLAGS) $(Enclave_Cpp_Flags) -c $< -o $@
-	@echo "CXX  <=  $<"
 
 $(Enclave_Name): Enclave/Enclave_t.o $(Enclave_Cpp_Objects)
+	$(call SAY,LINK,=>,$@)
 	$(Q)$(CXX) $^ -o $@ $(Enclave_Link_Flags)
-	@echo "LINK =>  $@"
 
 $(Signed_Enclave_Name): $(Enclave_Name)
 ifeq ($(wildcard $(Enclave_Test_Key)),)
 	@echo "There is no enclave test key<Enclave_private_test.pem>."
 	@echo "The project will generate a key<Enclave_private_test.pem> for test."
+	$(call SAY,GEN,=>,$(Enclave_Test_Key))
 	$(Q)openssl genrsa -out $(Enclave_Test_Key) -3 3072
 endif
+	$(call SAY,SIGN,=>,$@)
 	$(Q)$(SGX_ENCLAVE_SIGNER) sign -key $(Enclave_Test_Key) -enclave $(Enclave_Name) -out $@ -config $(Enclave_Config_File)
-	@echo "SIGN =>  $@"
 
 .PHONY: clean
 

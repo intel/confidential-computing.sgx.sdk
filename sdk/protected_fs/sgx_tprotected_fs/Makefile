@@ -62,16 +62,19 @@ $(BUILD_DIR):
 all: $(LIBNAME)
 
 $(LIBNAME): $(OBJ) | $(BUILD_DIR)
-	$(AR) rcsD $@ $(OBJ)
+	$(call SAY,AR,=>,$@)
+	$(Q)$(AR) rcsD $@ $(OBJ)
 	
 sgx_tprotected_fs_t.h: $(EDGER8R)
-	$(EDGER8R) --header-only --trusted $(COMMON_DIR)/inc/sgx_tprotected_fs.edl --search-path $(COMMON_DIR)/inc
+	$(call SAY,GEN,=>,$@)
+	$(Q)$(EDGER8R) --header-only --trusted $(COMMON_DIR)/inc/sgx_tprotected_fs.edl --search-path $(COMMON_DIR)/inc
 
 $(EDGER8R):
 	$(MAKE) -C $(EDGER8R_DIR)
 
 $(OBJDIR)/%.o: %.cpp sgx_tprotected_fs_t.h | $(OBJDIR)
-	$(CXX) $(CXXFLAGS) $(INCLUDE)  -c $< -o $@
+	$(call SAY,CXX,<=,$<)
+	$(Q)$(CXX) $(CXXFLAGS) $(INCLUDE)  -c $< -o $@
 
 .PHONY: clean
 clean:

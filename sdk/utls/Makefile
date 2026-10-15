@@ -57,17 +57,20 @@ $(BUILD_DIR):
 all: $(LIBNAME)
 
 $(LIBNAME): $(OBJ) $(CERT_OBJ) | $(BUILD_DIR)
-	$(AR) rs $@ $(OBJ) $(CERT_OBJ)
-	$(MKDIR) $(BUILD_DIR)/.libcbor
-	$(RM) $(BUILD_DIR)/.libcbor/* && cd $(BUILD_DIR)/.libcbor && $(AR) x $(UNTRUSTED_CBOR_LIB_DIR)/$(UNTRUSTED_CBOR_LIB)
-	$(AR) rs $@ $(BUILD_DIR)/.libcbor/*.o
+	$(call SAY,AR,=>,$@)
+	$(Q)$(AR) rs $@ $(OBJ) $(CERT_OBJ)
+	$(Q)$(MKDIR) $(BUILD_DIR)/.libcbor
+	$(Q)$(RM) $(BUILD_DIR)/.libcbor/* && cd $(BUILD_DIR)/.libcbor && $(AR) x $(UNTRUSTED_CBOR_LIB_DIR)/$(UNTRUSTED_CBOR_LIB)
+	$(Q)$(AR) rs $@ $(BUILD_DIR)/.libcbor/*.o
 	$(Q)$(RM) -r $(BUILD_DIR)/.libcbor
 
 $(OBJDIR)/%.o: %.cpp cbor_untrusted | $(OBJDIR)
-	$(CXX) $(CXXFLAGS) -Wno-deprecated-declarations $(INCLUDE) -c $< -o $@
+	$(call SAY,CXX,<=,$<)
+	$(Q)$(CXX) $(CXXFLAGS) -Wno-deprecated-declarations $(INCLUDE) -c $< -o $@
 
 $(OBJDIR)/%.o: $(CERT_UTIL_DIR)/%.cpp cbor_untrusted | $(OBJDIR)
-	$(CXX) $(CXXFLAGS) -Wno-deprecated-declarations $(INCLUDE) -c $< -o $@
+	$(call SAY,CXX,<=,$<)
+	$(Q)$(CXX) $(CXXFLAGS) -Wno-deprecated-declarations $(INCLUDE) -c $< -o $@
 
 $(HOST_CERT_SRC): cbor_untrusted
 

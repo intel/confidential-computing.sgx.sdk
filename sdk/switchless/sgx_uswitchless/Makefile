@@ -75,32 +75,30 @@ endif
 
 OUT_LIB := libsgx_uswitchless.a
 
-GREEN :=\033[1;32m
-NC :=\033[0m
-
 .PHONY: all build_src clean
 all: $(BUILD_DIR)/$(OUT_LIB)
 
 build_src: $(BUILD_DIR)/$(OUT_LIB)
 
 $(BUILD_DIR)/$(OUT_LIB): $(ALL_OBJS) | $(BUILD_DIR)
+	$(call SAY,AR,=>,$@)
 	$(Q)$(AR) rcs $@ $^
-	@echo "$(GREEN)LINK => $@$(NC)"
 
 $(C_OBJS): $(OBJDIR)/%.o: $(SL_DIR_SRCS)/%.c sgx_tswitchless_u.h | $(OBJDIR)
+	$(call SAY,CXX,<=,$<)
 	$(Q)$(CXX) $(SL_CXXFLAGS) -c $< -o $@
-	@echo "$(CXX) <= $@"
 
 $(CPP_OBJS): $(OBJDIR)/%.o: $(SL_DIR_SRCS)/%.cpp | $(OBJDIR)
+	$(call SAY,CXX,<=,$<)
 	$(Q)$(CXX) $(SL_CXXFLAGS) -c $< -o $@
-	@echo "$(CXX) <= $@"
 
 $(BUILD_DIR) $(OBJDIR):
 	$(Q)$(MKDIR) $@
 
 
 sgx_tswitchless_u.h: $(EDGER8R)
-	$(EDGER8R) --header-only --untrusted $(COMMON_DIR)/inc/sgx_tswitchless.edl --search-path $(COMMON_DIR)/inc
+	$(call SAY,GEN,=>,$@)
+	$(Q)$(EDGER8R) --header-only --untrusted $(COMMON_DIR)/inc/sgx_tswitchless.edl --search-path $(COMMON_DIR)/inc
 
 $(EDGER8R):
 	$(MAKE) -C $(EDGER8R_DIR)

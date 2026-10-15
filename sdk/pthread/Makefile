@@ -40,16 +40,19 @@ all: $(LIBPTHREAD)
 $(OBJDIR)/pthread.o: $(COMMON_DIR)/inc/sgx_pthread_t.h
 
 $(COMMON_DIR)/inc/sgx_pthread_t.h: $(COMMON_DIR)/inc/sgx_pthread.edl $(EDGER8R)
-	$(EDGER8R) --header-only --trusted --search-path $(TOP_DIR)/common/inc sgx_pthread.edl
+	$(call SAY,GEN,=>,$@)
+	$(Q)$(EDGER8R) --header-only --trusted --search-path $(TOP_DIR)/common/inc sgx_pthread.edl
 
 $(EDGER8R):
 	$(MAKE) -C $(EDGER8R_DIR)
 
 $(LIBPTHREAD): $(OBJ) | $(BUILD_DIR)
-	$(AR) rcs $@ $^
+	$(call SAY,AR,=>,$@)
+	$(Q)$(AR) rcs $@ $^
 
 $(OBJDIR)/%.o: %.cpp | $(OBJDIR)
-	$(CXX) -c $(CXXFLAGS) $(CPPFLAGS) $< -o $@
+	$(call SAY,CXX,<=,$<)
+	$(Q)$(CXX) -c $(CXXFLAGS) $(CPPFLAGS) $< -o $@
 
 $(OBJDIR):
 	$(Q)$(MKDIR) $@

@@ -67,7 +67,8 @@ $(BUILD_DIR):
 all: $(LIBNAME) $(LIBNAME_TDX)
 
 $(TLS_HEADER): $(EDLFILE) $(EDGER8R) | $(OBJDIR)
-	cd $(OBJDIR) && $(EDGER8R) --trusted --header-only --search-path $(abspath $(TOP_DIR)/common/inc) $(abspath $(EDLFILE))
+	$(call SAY,GEN,=>,$@)
+	$(Q)cd $(OBJDIR) && $(EDGER8R) --trusted --header-only --search-path $(abspath $(TOP_DIR)/common/inc) $(abspath $(EDLFILE))
 
 $(EDGER8R):
 	$(MAKE) -C $(EDGER8R_DIR)
@@ -77,17 +78,19 @@ cbor_trusted cbor_untrusted:
 	$(MAKE) -C $(CBOR_RELATIVE_PATH) $@
 
 $(LIBNAME): $(OBJ) | $(BUILD_DIR)
-	$(AR) rs $@ $(OBJ)
-	$(MKDIR) $(BUILD_DIR)/.libsgx_cbor
-	$(RM) $(BUILD_DIR)/.libsgx_cbor/* && cd $(BUILD_DIR)/.libsgx_cbor && $(AR) x $(TRUSTED_CBOR_LIB_DIR)/$(TRUSTED_CBOR_LIB)
-	$(AR) rs $@ $(BUILD_DIR)/.libsgx_cbor/*.o
+	$(call SAY,AR,=>,$@)
+	$(Q)$(AR) rs $@ $(OBJ)
+	$(Q)$(MKDIR) $(BUILD_DIR)/.libsgx_cbor
+	$(Q)$(RM) $(BUILD_DIR)/.libsgx_cbor/* && cd $(BUILD_DIR)/.libsgx_cbor && $(AR) x $(TRUSTED_CBOR_LIB_DIR)/$(TRUSTED_CBOR_LIB)
+	$(Q)$(AR) rs $@ $(BUILD_DIR)/.libsgx_cbor/*.o
 	$(Q)$(RM) -r $(BUILD_DIR)/.libsgx_cbor
 
 $(LIBNAME_TDX): $(OBJ_TDX) | $(BUILD_DIR)
-	$(AR) rs $@ $(OBJ_TDX)
-	$(MKDIR) $(BUILD_DIR)/.tdx_cbor
-	$(RM) $(BUILD_DIR)/.tdx_cbor/* && cd $(BUILD_DIR)/.tdx_cbor && $(AR) x $(UNTRUSTED_CBOR_LIB_DIR)/$(UNTRUSTED_CBOR_LIB)
-	$(AR) rs $@ $(BUILD_DIR)/.tdx_cbor/*.o
+	$(call SAY,AR,=>,$@)
+	$(Q)$(AR) rs $@ $(OBJ_TDX)
+	$(Q)$(MKDIR) $(BUILD_DIR)/.tdx_cbor
+	$(Q)$(RM) $(BUILD_DIR)/.tdx_cbor/* && cd $(BUILD_DIR)/.tdx_cbor && $(AR) x $(UNTRUSTED_CBOR_LIB_DIR)/$(UNTRUSTED_CBOR_LIB)
+	$(Q)$(AR) rs $@ $(BUILD_DIR)/.tdx_cbor/*.o
 	$(Q)$(RM) -r $(BUILD_DIR)/.tdx_cbor
 
 # ttls.cpp includes sgx_ttls_t.h unconditionally, so the TDX objects need the
@@ -96,11 +99,13 @@ $(OBJ) $(OBJ_TDX): $(TLS_HEADER)
 
 $(OBJ): cbor_trusted
 $(OBJDIR)/%.o: %.cpp | $(OBJDIR)
-	$(CXX) $(CXXFLAGS) $(INCLUDE)  -c $< -o $@
+	$(call SAY,CXX,<=,$<)
+	$(Q)$(CXX) $(CXXFLAGS) $(INCLUDE)  -c $< -o $@
 
 $(OBJ_TDX): cbor_untrusted
 $(OBJDIR)/tdx_%.o: %.cpp | $(OBJDIR)
-	$(CXX) $(CXXFLAGS_TDX) $(INCLUDE_TDX) -DTDX_ENV -c $< -o $@
+	$(call SAY,CXX,<=,$<)
+	$(Q)$(CXX) $(CXXFLAGS_TDX) $(INCLUDE_TDX) -DTDX_ENV -c $< -o $@
 
 .PHONY: clean
 clean:

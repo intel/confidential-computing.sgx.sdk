@@ -66,14 +66,16 @@ CXXFLAGS += -I$(COMMON_DIR)/inc/         \
 
 .PHONY: all
 all: $(OBJS)
-	$(AR) rcs $(TARGET) $^
+	$(call SAY,AR,=>,$(TARGET))
+	$(Q)$(AR) rcs $(TARGET) $^
 
 $(OBJDIR)/%.o: %.cpp | $(OBJDIR)
-	$(CXX) -c $(CXXFLAGS) $(CPPFLAGS) $< -o $@
+	$(call SAY,CXX,<=,$<)
+	$(Q)$(CXX) -c $(CXXFLAGS) $(CPPFLAGS) $< -o $@
 
 $(OBJDIR):
 	$(Q)$(MKDIR) $@
 
 .PHONY: clean
 clean:
-	$(RM) *~ *.o $(OBJS) $(TARGET)
+	$(Q)$(RM) *~ *.o $(OBJS) $(TARGET)

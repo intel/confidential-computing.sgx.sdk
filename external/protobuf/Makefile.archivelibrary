@@ -1,3 +1,6 @@
+# $(Q) and SAY. Included directly: this file runs as its own make, without buildenv.mk.
+include $(dir $(lastword $(MAKEFILE_LIST)))../../verbose.mk
+
 PB_DIR = protobuf_code
 SOURCE_EXTENSION = .o
 DEST_LIBRARY_NAME = libsgx_protobuf.a
@@ -11,7 +14,8 @@ OBJECT_FILES := $(shell find $(PB_BUILD)/ -type f -name "*$(SOURCE_EXTENSION)")
 OBJECTS := $(sort $(OBJECT_FILES))
 
 $(PB_BUILD)/$(DEST_LIBRARY_NAME): $(OBJECTS)
-	ar -rc $@ $^
+	$(call SAY,AR,=>,$@)
+	$(Q)ar -rc $@ $^
 
 $(DEST_LIBRARY_NAME): $(PB_BUILD)/$(DEST_LIBRARY_NAME)
 

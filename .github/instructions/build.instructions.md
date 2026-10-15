@@ -30,46 +30,63 @@ Top level make targets need to remain backward compatible.
 
 ## Build verbosity
 
-`make <target> V=1` must print every command the build runs. Packagers rely on
-it to diagnose failures with toolchains newer than the ones tested here.
-[verbose.mk](../../verbose.mk) is the single implementation; follow it rather
-than adding another mechanism.
+Build output has two levels, both implemented in [verbose.mk](../../verbose.mk);
+follow it rather than adding another mechanism. Packagers rely on `V=1` to
+diagnose failures with toolchains newer than the ones tested here.
 
-- Silence a recipe line with `$(Q)`, never a bare `@`. A bare `@` is only for a
-  line that prints a message (`echo`, `printf`, `exit`, `$(info ...)`) and does
-  nothing else: no chained command, no command substitution, no file
-  redirection. This also applies to recipe templates in `define` blocks and to
-  variables holding a recipe fragment.
-- `Q` and `VERBOSE` come from verbose.mk only. Don't assign either one in a
-  component makefile (apart from the `Q` fallback below), and don't add a
-  private verbosity variable. `VERBOSE` is
-  CMake's switch: verbose.mk exports it under `V=1`, and any non-empty value
-  turns verbose mode on, as it does in CMake.
+- **By default, each build step prints one short line** from
+  `$(call SAY,TAG,ARROW,FILE)`, on its own line just before the step:
+  `CXX  <=  sdk/tlibc/foo.cpp` (`<=` and the source, for a compile) or
+  `LINK =>  build/linux/sgx_sign` (`=>` and the output, for everything else).
+  Tags are `CC`, `CXX`, `AS`, `LINK`, `AR`, `GEN` (code generation, CMake and
+  configure sub-builds, keys) and `SIGN`. One line per recipe is enough; the
+  later steps of the same recipe need none. Don't hand-write such lines with
+  `echo`.
+- **Every build step's command is silenced with `$(Q)`**: compile, assemble,
+  link, archive, `objcopy`, code generation, signing, configure, CMake. So is
+  housekeeping: directories, copying, moving or deleting files, stamps, guards
+  and checks. `make V=1` prints all of them instead of the short lines. A bare
+  `@` is only for a line that prints a message (`echo`, `printf`, `exit`,
+  `$(info ...)`) and does nothing else: no chained command, no command
+  substitution, no file redirection. These rules also apply to recipe
+  templates in `define` blocks, to inline recipes after `;`, and to variables
+  holding a recipe fragment.
+- Sub-make lines (`$(MAKE) -C dir`) and structural steps (packaging scripts,
+  `git` during preparation, coverage tools) print as they are.
+- **Sub-builds follow the same two levels.** CMake prints its own
+  `[ 47%] Building ...` lines and reads the `VERBOSE` that verbose.mk exports
+  under `V=1`; don't force `CMAKE_VERBOSE_MAKEFILE` on. Automake projects get
+  `AM_DEFAULT_VERBOSITY=0` on their `$(MAKE)` line, which turns on their silent
+  rules (`CC  foo.lo`), and the `V=1` that verbose.mk exports turns them off.
+  Any other build system (Ninja run directly, Meson, Cargo, a script that runs
+  the compiler) needs its own quiet and verbose modes wired the same way.
+- Don't print colour escape codes into build logs; if colour is wanted, enable
+  it only when stdout is a terminal (`[ -t 1 ]`).
+- `Q`, `SAY` and `VERBOSE` come from verbose.mk only. Don't assign them in a
+  component makefile (apart from the fallbacks below), and don't add a private
+  verbosity variable. `VERBOSE` is CMake's switch: verbose.mk exports it under
+  `V=1`, and any non-empty value turns verbose mode on, as it does in CMake.
 - A makefile that can run without `buildenv.mk` (a standalone makefile, or one
   that includes an installed SDK's `buildenv.mk`) must include verbose.mk
-  itself or define a matching `Q` fallback. Otherwise `Q` is empty and every
-  line is printed even by default.
-- Keep compiler and sub-make stderr. Don't send it to `/dev/null` and don't
+  itself or define matching `Q` and `SAY` fallbacks. Without them the build
+  still works, but prints every command and no short lines.
+- Keep compiler and sub-make stderr. Don't send it to `/dev/null`, and don't
   pass `-s`/`--silent` or set `.SILENT:` on build steps. If a component is too
   noisy for the console, write its stderr to a log file under `$(BUILD_DIR)`
   that a failure points to, and print it under `V=1`, as `SUBMAKE_STDERR` in
   [sdk/Makefile.source](../../sdk/Makefile.source) does. Have `clean` delete
   that log. Silencing a probe (`command -v`, `git rev-parse`, `test -f`) is
   fine.
-- A third-party or sub-build system has to show its commands under `V=1` too.
-  CMake does through the exported `VERBOSE`, both for its Makefile generator
-  and under `cmake --build`. Ninja run directly, Meson, Cargo, or a script that
-  runs the compiler needs its own verbose flag wired to `V=1`. If an automake project enables silent rules, make sure
-  `VERBOSE=1` gives it `V=1` as well.
 - Deliberately out of scope: `SampleCode/` and the makefiles shipped inside
   the installer (`build_infrastructure/linux/installer/**`,
   `common/buildenv.mk`), because changing them changes the installer payload.
   Also out of scope: the automake `Makefile.am`/`Makefile.in` templates and the
   vendored ittnotify makefile.
-- CI runs
-  [check-make-verbosity.py](../../build_infrastructure/build-scripts/check-make-verbosity.py)
-  for the bare-`@` and `VERBOSE` rules. Run it locally after editing a
-  makefile. The other rules above are checked in review.
+- CI builds with `V=1`, and runs
+  [check-make-verbosity.py](../../build_infrastructure/build-scripts/check-make-verbosity.py),
+  which enforces the `$(Q)`, `SAY`, bare-`@`, progress-line, colour and
+  `VERBOSE` rules. Run it locally after editing a makefile (`--self-test`
+  checks the checker itself). The other rules above are checked in review.
 
 ## Mitigation flavors
 

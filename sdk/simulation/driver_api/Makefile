@@ -26,7 +26,8 @@ OBJDIR := $(BUILD_DIR)/obj/sim_driver_api
 all: $(OBJDIR)/driver_api.o
 
 $(OBJDIR)/%.o: %.cpp | $(OBJDIR)
-	$(CXX) -c $(CXXFLAGS) $(CPPFLAGS) $< -o $@
+	$(call SAY,CXX,<=,$<)
+	$(Q)$(CXX) -c $(CXXFLAGS) $(CPPFLAGS) $< -o $@
 
 $(OBJDIR):
 	$(Q)$(MKDIR) $@

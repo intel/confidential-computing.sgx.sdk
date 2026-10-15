@@ -120,7 +120,8 @@ test:
 	+$(MAKE) -C test test
 
 $(LIBURTSSIM_SHARED): simasm uinst driver_api wrapper uae_service_sim $(OBJ) $(OBJ6) ittnotify | $(BUILD_DIR)
-	$(CXX) $(CXXFLAGS) -shared -Wl,-soname=$(SONAME) $(OBJ) $(OBJ6) $(LDFLAGS) $(LDLIBS) -o $@
+	$(call SAY,LINK,=>,$@)
+	$(Q)$(CXX) $(CXXFLAGS) -shared -Wl,-soname=$(SONAME) $(OBJ) $(OBJ6) $(LDFLAGS) $(LDLIBS) -o $@
 
 $(BUILD_DIR):
 	$(Q)$(MKDIR) $@
@@ -128,10 +129,12 @@ $(BUILD_DIR):
 $(OBJ6): | uinst simasm driver_api
 
 $(addprefix $(OBJDIR)/, $(OBJ4)): $(OBJDIR)/%.o: %.S | $(OBJDIR)
-	$(CC) -c $(CFLAGS) $(CPPFLAGS) $< -o $@
+	$(call SAY,AS,<=,$<)
+	$(Q)$(CC) -c $(CFLAGS) $(CPPFLAGS) $< -o $@
 
 $(CPP_OBJ): $(OBJDIR)/%.o: %.cpp | $(OBJDIR)
-	$(CXX) -c $(CXXFLAGS) $(CPPFLAGS) $< -o $@
+	$(call SAY,CXX,<=,$<)
+	$(Q)$(CXX) -c $(CXXFLAGS) $(CPPFLAGS) $< -o $@
 
 $(OBJDIR):
 	$(Q)$(MKDIR) $@
@@ -163,7 +166,8 @@ ittnotify:
 # buildenv.mk folds CET_LDFLAGS into COMMON_LDFLAGS only when MITIGATION_RET is
 # not 1, so CET stays listed here to reach the mitigation flavors too.
 $(LIBURTS_DEPLOY):../urts_deploy.c | $(BUILD_DIR)
-	 $(CC) -I$(COMMON_DIR)/inc $(CET_FLAGS) $(CET_LDFLAGS) $(COMMON_LDFLAGS) -shared -fPIC -Wl,-soname=libsgx_urts.so.$(call get_major_version,URTS_VERSION) $< -o $@
+	$(call SAY,LINK,=>,$@)
+	$(Q) $(CC) -I$(COMMON_DIR)/inc $(CET_FLAGS) $(CET_LDFLAGS) $(COMMON_LDFLAGS) -shared -fPIC -Wl,-soname=libsgx_urts.so.$(call get_major_version,URTS_VERSION) $< -o $@
 
 .PHONY: clean
 clean::

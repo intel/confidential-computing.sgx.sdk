@@ -277,9 +277,9 @@ rebuild:
 .PHONY: distclean
 distclean:
 	$(MAKE) clean
-	# Cleanup
-	$(RM) -r 'Intel redistributable binary.txt' Master_EULA_for_Intel_Sw_Development_Products.pdf redist.txt
-	$(RM) -rf external/toolset
+	@# Cleanup
+	$(Q)$(RM) -r 'Intel redistributable binary.txt' Master_EULA_for_Intel_Sw_Development_Products.pdf redist.txt
+	$(Q)$(RM) -rf external/toolset
 ifeq ($(OFFLINE_BUILD),1)
 # Offline: keep what could not be fetched again (submodule sources, unpacked prebuilts).
 	@echo "NOTE: OFFLINE_BUILD=1: keeping the submodule sources and the unpacked prebuilts"
@@ -287,11 +287,11 @@ ifeq ($(OFFLINE_BUILD),1)
 	@echo "      To reset the patched submodules (needs their git metadata), run"
 	@echo "      'make preparation OFFLINE_BUILD=1 PREPARATION_FORCE_PATCH=1'."
 else
-	find external/ippcp_internal/inc/ -name '*.h' ! -name 'sgx_ippcp.h' -delete
-	$(RM) -rf external/ippcp_internal/lib/ external/ippcp_internal/license external/ippcp_internal/.prebuilt-*.sha256
-	$(RM) -rf prebuilt
+	$(Q)find external/ippcp_internal/inc/ -name '*.h' ! -name 'sgx_ippcp.h' -delete
+	$(Q)$(RM) -rf external/ippcp_internal/lib/ external/ippcp_internal/license external/ippcp_internal/.prebuilt-*.sha256
+	$(Q)$(RM) -rf prebuilt
 	git submodule deinit  --all -f
-	$(RM) -rf external/openmp/openmp_code external/protobuf/protobuf_code
+	$(Q)$(RM) -rf external/openmp/openmp_code external/protobuf/protobuf_code
 	git submodule update --init --recursive
 endif
 

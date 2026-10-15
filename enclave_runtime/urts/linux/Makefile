@@ -112,13 +112,16 @@ test:
 	+$(MAKE) -C test test
 
 $(LIBURTS): $(URTS_OBJ) $(LIBWRAPPER) $(LIBSGX_ENCLAVE_COMMON) ittnotify
-	$(CXX) $(CXXFLAGS) -shared -Wl,-soname=$(LIBURTS_MAJOR) $(LIB) -o $@ $(URTS_OBJ) $(LDFLAGS)
+	$(call SAY,LINK,=>,$@)
+	$(Q)$(CXX) $(CXXFLAGS) -shared -Wl,-soname=$(LIBURTS_MAJOR) $(LIB) -o $@ $(URTS_OBJ) $(LDFLAGS)
 
 $(CPP_OBJ): %.o: %.cpp
-	$(CXX) -c $(CXXFLAGS) $(INC) $< -o $@
+	$(call SAY,CXX,<=,$<)
+	$(Q)$(CXX) -c $(CXXFLAGS) $(INC) $< -o $@
 
 $(OBJ3): %.o: %.S
-	$(CC) -c $(CFLAGS) $(INC) $< -o $@
+	$(call SAY,AS,<=,$<)
+	$(Q)$(CC) -c $(CFLAGS) $(INC) $< -o $@
 
 $(LIBWRAPPER):
 	$(MAKE) -C $(COMMON_DIR)/se_wrapper/ BUILD_DIR=$(BUILD_DIR)

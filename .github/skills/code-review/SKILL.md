@@ -17,6 +17,10 @@ If a change touches the IPP source or version, its SGX patch, optimized prebuilt
 reference, generated dispatchers, or SGX API mappings, read and apply
 [the IPP upgrade review checklist](./references/ipp-upgrade.md).
 
+If a change touches a makefile (`Makefile`, `Makefile.*`, `*.mk`), a CMake or
+autotools sub-build, `verbose.mk`, or the build-output lint, read and apply
+[the build-output review checklist](./references/build-output.md).
+
 > If a branch matching `README*` exists in this repository, check it for a further `code-review` skill under `.github/skills/` and apply that as well.
 > It only adds to the guidance here.
 > Where there is no such branch, or it cannot be read, continue with this file alone — it is self-sufficient.
@@ -130,37 +134,6 @@ The `lfence` count in a trusted archive differs by orders of magnitude between t
   Per-flavor trees exist so the flavors do not reuse each other's objects, but where they share source-tree state, removing one flavor's tree while deleting that shared state strands the rest.
   The breakage surfaces on the next rebuild rather than at clean time, so a warm tree will not show it.
 
-## Build verbosity (`make V=1`)
-
-`make <target> V=1` must print every command the build runs; downstream packagers depend on it to diagnose failures with newer toolchains.
-The rules are in `.github/instructions/build.instructions.md` and the implementation is `verbose.mk`.
-CI's `check-make-verbosity.py` already rejects a bare `@` on a line that runs a command, a variable holding an `@`-prefixed recipe fragment, and an assignment to `VERBOSE`, so do not re-report those.
-Spend the review on what it cannot see:
-
-- **A makefile that runs without `buildenv.mk` gets an empty `$(Q)`.**
-  That covers a standalone makefile and one that includes an installed SDK's `buildenv.mk`; unless it includes `verbose.mk` or sets a `Q ?=` fallback, every line prints even by default.
-  Probe it: `make -s -C <dir> --eval 'qprobe: ; @echo "Q=[$(Q)]"' qprobe` must print `Q=[@]`, and `Q=[]` with `V=1`.
-- **Discarded diagnostics.**
-  `2>/dev/null`, `>/dev/null 2>&1`, `-s`/`--silent`, `MAKEFLAGS += -s` or `.SILENT:` on a compile, link, archive or sub-make step throws away the error a packager needs, and `V=1` cannot bring it back.
-  The accepted alternative for a genuinely noisy component is a log under `$(BUILD_DIR)` that the failure path prints and points to, and that `clean` removes (`SUBMAKE_STDERR` in `sdk/Makefile.source`).
-  Silencing a probe such as `command -v`, `git rev-parse` or `test -f` is fine.
-- **A sub-build that ignores `V=1`.**
-  CMake is covered by the exported `VERBOSE`.
-  A new dependency or tool built by Ninja run directly, Meson, Cargo, autotools with silent rules enabled, or a wrapper script that runs the compiler needs its own verbose switch wired to `V=1`/`VERBOSE`.
-- **A second verbosity mechanism.**
-  A component-local `Q`, a private `*VERBOSE` variable or a differently named knob splits the interface; point at `verbose.mk` instead.
-- **A command moved somewhere `V=1` does not reach.**
-  Moving a toolchain call from a recipe into a script the recipe runs hides it just the same, unless the script echoes it (or runs `set -x`) under `V`/`VERBOSE`.
-
-`make -n` prints `@` lines too, so it cannot show what a normal run hides; use the probe above, the lint, or a real `V=1` run of the affected target.
-
-Do not flag:
-
-- `@echo`/`@printf` progress lines such as `CC <= foo.o`: the default build is meant to be quiet.
-- A bare `@` in `SampleCode/`, in the makefiles shipped inside the installer, in the automake `Makefile.am`/`Makefile.in` templates, or in the vendored ittnotify makefile.
-  They are excluded on purpose; changing the installer's makefiles would change the installer payload.
-- `$(Q)` on `mkdir`, `rm` or `clean` lines: the rule covers every command, not only compiles.
-
 ## Compatibility limits
 
 The SDK is consumed from C, C++ and Rust through FFI, and should stay consumable from other languages.
@@ -233,8 +206,6 @@ The repository carries a gtest-based unit layer (`unittest.mk`, the root `test` 
 ## Severity
 
 Reserve **High** for a trusted-code memory-safety or validation defect, a boundary or ABI break, a mitigation or hardening flag silently lost in some build flavor, or a parallel-build race that can produce a corrupt artifact.
-Discarding a build step's compiler or sub-make errors with no way to recover them is **Medium**: nobody downstream can diagnose that failure.
-A command that is only hidden from `V=1` is **Low**.
 Build hygiene, naming and comment wording are **Low**.
 
 If you suspect a genuine vulnerability, do not describe it in detail in a public review comment — follow [SECURITY.md](../../../SECURITY.md).

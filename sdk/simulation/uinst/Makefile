@@ -34,16 +34,19 @@ LIBSESIMU_U := $(OBJDIR)/libsesimu_u.a
 all: $(LIBSESIMU_U)
 
 $(OBJDIR)/enclave_mngr.o: enclave_mngr.cpp | $(OBJDIR)
-	$(CXX) $(CXXFLAGS) $(CPPFLAGS) -c $< -o $@
+	$(call SAY,CXX,<=,$<)
+	$(Q)$(CXX) $(CXXFLAGS) $(CPPFLAGS) -c $< -o $@
 
 # Explicitly disable optimization for 'u_instructions.cpp',
 # since the '_SE3' function has assumptions on stack layout.
 #
 $(OBJDIR)/u_instructions.o: u_instructions.cpp | $(OBJDIR)
-	$(CXX) $(CXXFLAGS) $(CPPFLAGS) -O0 -Wno-error=cpp -c $< -o $@
+	$(call SAY,CXX,<=,$<)
+	$(Q)$(CXX) $(CXXFLAGS) $(CPPFLAGS) -O0 -Wno-error=cpp -c $< -o $@
 
 $(LIBSESIMU_U): $(OBJDIR)/u_instructions.o $(OBJDIR)/enclave_mngr.o $(OBJ1)
-	$(AR) rcs $@ $^
+	$(call SAY,AR,=>,$@)
+	$(Q)$(AR) rcs $@ $^
 
 # make runs a multi-target rule's recipe once per target; keeping the recursion on
 # a single phony target builds linux/ once, not once per object.

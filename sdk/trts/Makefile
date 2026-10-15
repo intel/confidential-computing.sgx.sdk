@@ -55,14 +55,17 @@ export TRTS_OBJS
 all: $(OBJS) elf_parser
 
 $(addprefix $(OBJDIR)/, $(OBJS1)): $(OBJDIR)/%.o: %.cpp | $(OBJDIR)
-	$(CXX) -c $(CXXFLAGS) $(CPPFLAGS) -fPIC $< -o $@
-	objcopy $@ --set-section-flags .niprod='alloc','readonly'
+	$(call SAY,CXX,<=,$<)
+	$(Q)$(CXX) -c $(CXXFLAGS) $(CPPFLAGS) -fPIC $< -o $@
+	$(Q)objcopy $@ --set-section-flags .niprod='alloc','readonly'
 
 $(addprefix $(OBJDIR)/, $(OBJS2)): $(OBJDIR)/%.o: %.cpp | $(OBJDIR)
-	$(CXX) -c $(TCXXFLAGS) $(CPPFLAGS) -fPIC $< -o $@
+	$(call SAY,CXX,<=,$<)
+	$(Q)$(CXX) -c $(TCXXFLAGS) $(CPPFLAGS) -fPIC $< -o $@
 
 $(addprefix $(OBJDIR)/, $(OBJS3)): $(OBJDIR)/%.o: %.c | $(OBJDIR)
-	$(CC) -mavx2 -O3 -masm=intel $(filter-out -O2,$(CFLAGS)) \
+	$(call SAY,CC,<=,$<)
+	$(Q)$(CC) -mavx2 -O3 -masm=intel $(filter-out -O2,$(CFLAGS)) \
 		-fPIC $(CPPFLAGS) -c $< -o $@
 
 $(OBJDIR):

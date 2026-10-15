@@ -22,10 +22,12 @@ TARGET  := $(BUILD_DIR)/libcompiler-rt.a
 all: $(TARGET)
 
 $(TARGET): $(OBJS) | $(BUILD_DIR)
-	$(AR) rcsD $@ $^
+	$(call SAY,AR,=>,$@)
+	$(Q)$(AR) rcsD $@ $^
 
 $(OBJDIR)/%.o: %.c | $(OBJDIR)
-	$(CC) -c $(CFLAGS) $(CPPFLAGS) $< -o $@
+	$(call SAY,CC,<=,$<)
+	$(Q)$(CC) -c $(CFLAGS) $(CPPFLAGS) $< -o $@
 
 $(OBJDIR):
 	$(Q)$(MKDIR) $@

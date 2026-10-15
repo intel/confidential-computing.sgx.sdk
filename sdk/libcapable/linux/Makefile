@@ -32,13 +32,16 @@ OBJ := $(addprefix $(OBJDIR)/, sgx_capable.o sgx_capable_version.o)
 all: $(BUILD_DIR)/$(LIBCAPABLE) $(BUILD_DIR)/$(LIBCAPABLE_STATIC)
 
 $(BUILD_DIR)/$(LIBCAPABLE): $(OBJ) | $(BUILD_DIR)
-	$(CXX) $(CXXFLAGS) -shared -Wl,-soname=$(LIBCAPABLE) $(LIB) -o $@  $(OBJ) $(LDFLAGS)
+	$(call SAY,LINK,=>,$@)
+	$(Q)$(CXX) $(CXXFLAGS) -shared -Wl,-soname=$(LIBCAPABLE) $(LIB) -o $@  $(OBJ) $(LDFLAGS)
 
 $(BUILD_DIR)/$(LIBCAPABLE_STATIC): $(OBJ) | $(BUILD_DIR)
-	$(AR) r $@ $?
+	$(call SAY,AR,=>,$@)
+	$(Q)$(AR) r $@ $?
 
 $(OBJDIR)/%.o: %.cpp | $(OBJDIR)
-	$(CXX) -c $(CXXFLAGS) $(INC) $< -o $@
+	$(call SAY,CXX,<=,$<)
+	$(Q)$(CXX) -c $(CXXFLAGS) $(INC) $< -o $@
 
 $(BUILD_DIR) $(OBJDIR):
 	$(Q)$(MKDIR) $@

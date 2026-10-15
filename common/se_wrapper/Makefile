@@ -63,10 +63,12 @@ test:
 	+$(MAKE) -C test test
 
 $(LIBWRAPPER): $(OBJS) | $(BUILD_DIR)
-	$(AR) rcs $@ $^
+	$(call SAY,AR,=>,$@)
+	$(Q)$(AR) rcs $@ $^
 
 $(OBJDIR)/%.o: $(COMMON_DIR)/src/%.c | $(OBJDIR)
-	$(CC) -c $(CFLAGS) $(CPPFLAGS) $< -o $@
+	$(call SAY,CC,<=,$<)
+	$(Q)$(CC) -c $(CFLAGS) $(CPPFLAGS) $< -o $@
 
 $(BUILD_DIR) $(OBJDIR):
 	$(Q)$(MKDIR) $@

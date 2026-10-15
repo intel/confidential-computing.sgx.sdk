@@ -79,7 +79,7 @@ test: all
 # start of the build chain whenever `test` is requested; building from the
 # `test` recipe instead would race the `all` goal in `make -j all test`.
 drop-report:
-	rm -f $(BIN_PATH)/report.xml
+	$(Q)rm -f $(BIN_PATH)/report.xml
 ifneq ($(filter test,$(MAKECMDGOALS)),)
 check-prereqs: drop-report
 endif
@@ -96,26 +96,31 @@ check-prereqs:
 	    echo "run 'make dcap_prebuilts' in the repository root."; exit 1; }; done
 
 clean:
-	rm -rf $(BUILD_PATH)
+	$(Q)rm -rf $(BUILD_PATH)
 
 # Prerequisites are expanded as the rule is read, when a test Makefile has not
 # yet had a chance to set EXTRA_OBJS; the second expansion sees the full list.
 .SECONDEXPANSION:
 
 $(BIN_PATH)/UnitTests: $$(OBJS) | $(BIN_PATH)
-	$(CXX) $(CXXFLAGS) $(OBJS) $(LD_GTEST) $(LDFLAGS) -o $@
+	$(call SAY,LINK,=>,$@)
+	$(Q)$(CXX) $(CXXFLAGS) $(OBJS) $(LD_GTEST) $(LDFLAGS) -o $@
 
 $(OBJ_TEST_PATH)/%.o: $(TEST_PATH)/%.cpp | $(OBJ_TEST_PATH)
-	$(CXX) -c $(CXXFLAGS) $(TEST_INCLUDE) $< -o $@
+	$(call SAY,CXX,<=,$<)
+	$(Q)$(CXX) -c $(CXXFLAGS) $(TEST_INCLUDE) $< -o $@
 
 $(OBJ_MOCK_PATH)/%.o: $(TEST_PATH)/mock/%.cpp | $(OBJ_MOCK_PATH)
-	$(CXX) -c $(CXXFLAGS) $(TEST_INCLUDE) $< -o $@
+	$(call SAY,CXX,<=,$<)
+	$(Q)$(CXX) -c $(CXXFLAGS) $(TEST_INCLUDE) $< -o $@
 
 $(OBJ_SRC_PATH)/%.o: $(SRC_PATH)/%.cpp | $(OBJ_SRC_PATH)
-	$(CXX) -c $(CXXFLAGS) $(SRC_INCLUDE) $< -o $@
+	$(call SAY,CXX,<=,$<)
+	$(Q)$(CXX) -c $(CXXFLAGS) $(SRC_INCLUDE) $< -o $@
 
 $(OBJ_SRC_PATH)/%.o: $(SRC_PATH)/%.c | $(OBJ_SRC_PATH)
-	$(CC) -c $(CFLAGS) $(SRC_INCLUDE) $< -o $@
+	$(call SAY,CC,<=,$<)
+	$(Q)$(CC) -c $(CFLAGS) $(SRC_INCLUDE) $< -o $@
 
 $(BIN_PATH) $(OBJ_TEST_PATH) $(OBJ_MOCK_PATH) $(OBJ_SRC_PATH):
 	$(Q)mkdir -p $@

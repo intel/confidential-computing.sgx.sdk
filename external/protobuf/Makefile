@@ -84,12 +84,12 @@ include ../prepare_submodule.mk
 ifeq ($(BUILD_PROTOC), 1)
 all: $(LIBPB) $(PROTOCPB) $(BUILD_DIR)
 	$(MAKE) -f Makefile.archivelibrary PB_BUILD=$(PB_BUILD)
-	$(CP) $(PB_BUILD)/$(DEST_LIBRARY_NAME) $(BUILD_DIR)
-	$(CP) $(PROTOCPB) $(BUILD_DIR)/sgx_protoc
+	$(Q)$(CP) $(PB_BUILD)/$(DEST_LIBRARY_NAME) $(BUILD_DIR)
+	$(Q)$(CP) $(PROTOCPB) $(BUILD_DIR)/sgx_protoc
 else
 all: $(LIBPB) $(BUILD_DIR)
 	$(MAKE) -f Makefile.archivelibrary PB_BUILD=$(PB_BUILD)
-	$(CP) $(PB_BUILD)/$(DEST_LIBRARY_NAME) $(BUILD_DIR)
+	$(Q)$(CP) $(PB_BUILD)/$(DEST_LIBRARY_NAME) $(BUILD_DIR)
 
 endif
 
@@ -104,8 +104,9 @@ preparation: check_stale apply_patch
 # Order-only: the patches rewrite CMakeLists.txt, so every cmake configure below has
 # to wait for them, but re-running them must not by itself invalidate a built tree.
 $(LIBPB): | ensure_patched
-	$(MKDIR) $(PB_OUT)
-	cmake -S $(abspath $(PB_DIR)) -B $(PB_BUILD) $(PB_CONFIG) -Dprotobuf_BUILD_TESTS=FALSE -DSGX=TRUE && $(MAKE) -C $(PB_BUILD) libprotobuf
+	$(Q)$(MKDIR) $(PB_OUT)
+	$(call SAY,GEN,=>,$@)
+	$(Q)cmake -S $(abspath $(PB_DIR)) -B $(PB_BUILD) $(PB_CONFIG) -Dprotobuf_BUILD_TESTS=FALSE -DSGX=TRUE && $(MAKE) -C $(PB_BUILD) libprotobuf
 # sgx_protoc is a shipped host tool (bin/), so it must carry CET like the other
 # host tools; pass the repo CET_FLAGS (compile) and CET_LDFLAGS (link, to force
 # the property past the linker's AND-merge). Both are empty on GCC < 8.
@@ -113,8 +114,9 @@ $(LIBPB): | ensure_patched
 # through COMMON_LDFLAGS, which this cmake-driven link never sees.
 ifeq ($(BUILD_PROTOC), 1)
 $(PROTOCPB): | ensure_patched
-	$(MKDIR) $(PB_ROOT)
-	cmake -S $(abspath $(PB_DIR)) -B $(PB_PROTOC_BUILD) -Dprotobuf_BUILD_TESTS=FALSE -DSGX=FALSE -DCMAKE_SKIP_RPATH=TRUE -DCMAKE_C_FLAGS="$(CET_FLAGS)" -DCMAKE_CXX_FLAGS="$(CET_FLAGS)" -DCMAKE_EXE_LINKER_FLAGS="$(CET_LDFLAGS) $(BUILD_ID_LDFLAGS)" && $(MAKE) -C $(PB_PROTOC_BUILD) protoc
+	$(Q)$(MKDIR) $(PB_ROOT)
+	$(call SAY,GEN,=>,$@)
+	$(Q)cmake -S $(abspath $(PB_DIR)) -B $(PB_PROTOC_BUILD) -Dprotobuf_BUILD_TESTS=FALSE -DSGX=FALSE -DCMAKE_SKIP_RPATH=TRUE -DCMAKE_C_FLAGS="$(CET_FLAGS)" -DCMAKE_CXX_FLAGS="$(CET_FLAGS)" -DCMAKE_EXE_LINKER_FLAGS="$(CET_LDFLAGS) $(BUILD_ID_LDFLAGS)" && $(MAKE) -C $(PB_PROTOC_BUILD) protoc
 endif
 
 .PHONY: clean_legacy
@@ -126,7 +128,7 @@ clean_legacy:
 .PHONY: clean
 # Drops every flavor's tree at once -- it's all under $(PB_ROOT).
 clean: clean_legacy
-	$(RM) -rf $(PB_ROOT) $(BUILD_DIR)/libsgx_protobuf.a $(BUILD_DIR)/sgx_protoc
+	$(Q)$(RM) -rf $(PB_ROOT) $(BUILD_DIR)/libsgx_protobuf.a $(BUILD_DIR)/sgx_protoc
 	
 
 .PHONY: rebuild

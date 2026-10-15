@@ -57,9 +57,6 @@ endif
 # Primary build targets
 OUT_LIB := $(BUILD_DIR)/libsgx_tswitchless.a
 
-GREEN :=\033[1;32m
-NC :=\033[0m
-
 $(OBJDIR):
 	$(Q)$(MKDIR) $@
 
@@ -72,16 +69,17 @@ all: build_src
 build_src: $(OUT_LIB)
 
 $(OUT_LIB): $(ALL_OBJS) | $(BUILD_DIR)
+	$(call SAY,AR,=>,$@)
 	$(Q)$(AR) rcs $@ $^
-	@echo "$(GREEN)LINK => $@$(NC)"
 
 $(OBJDIR)/%.o: %.c sgx_tswitchless_t.h | $(OBJDIR)
+	$(call SAY,CXX,<=,$<)
 	$(Q)$(CXX) $(SL_CXXFLAGS) -c $< -o $@
-	@echo "$(CXX) <= $@"
 
 
 sgx_tswitchless_t.h: $(EDGER8R)
-	$(EDGER8R) --header-only --trusted $(COMMON_DIR)/inc/sgx_tswitchless.edl --search-path $(COMMON_DIR)/inc
+	$(call SAY,GEN,=>,$@)
+	$(Q)$(EDGER8R) --header-only --trusted $(COMMON_DIR)/inc/sgx_tswitchless.edl --search-path $(COMMON_DIR)/inc
 
 $(EDGER8R):
 	$(MAKE) -C $(EDGER8R_DIR)

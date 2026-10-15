@@ -78,18 +78,21 @@ $(BUILD_DIR)/sgx_sign: PRIVATE_LDLIBS  := -lpthread -lenclaveparser $(CRYPTO_LIB
 $(BUILD_DIR)/sgx_sign: PRIVATE_LDFLAGS := -L$(LINUX_ENCLAVE_RUNTIME_DIR)/urts/parser $(LDFLAGS)
 
 $(BUILD_DIR)/sgx_sign: $(OBJS) enclaveparser | $(BUILD_DIR)
-	$(CXX) $(CXXFLAGS) $(OBJS) $(PRIVATE_LDFLAGS) $(PRIVATE_LDLIBS) -o $@
+	$(call SAY,LINK,=>,$@)
+	$(Q)$(CXX) $(CXXFLAGS) $(OBJS) $(PRIVATE_LDFLAGS) $(PRIVATE_LDLIBS) -o $@
 
 $(CPP_OBJS): $(OBJDIR)/%.o: %.cpp | $(OBJDIR)
-	$(CXX) $(CXXFLAGS) $(INC) -c $< -o $@
+	$(call SAY,CXX,<=,$<)
+	$(Q)$(CXX) $(CXXFLAGS) $(INC) -c $< -o $@
 
 $(C_OBJS):   $(OBJDIR)/%.o: $(DIR2)%.c | $(OBJDIR)
-	$(CC) $(CFLAGS) $(INC) -c $< -o $@
+	$(call SAY,CC,<=,$<)
+	$(Q)$(CC) $(CFLAGS) $(INC) -c $< -o $@
 
 .PHONY: clean
 clean:
 	+$(MAKE) -C test clean
-	$(RM) *~ *.o sgx_sign $(OBJS) $(BUILD_DIR)/sgx_sign
+	$(Q)$(RM) *~ *.o sgx_sign $(OBJS) $(BUILD_DIR)/sgx_sign
 	$(MAKE) -C $(LINUX_ENCLAVE_RUNTIME_DIR)/urts/parser/ clean
 
 .PHONY: enclaveparser

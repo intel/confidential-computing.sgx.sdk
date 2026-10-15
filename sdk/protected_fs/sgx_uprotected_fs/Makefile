@@ -51,16 +51,19 @@ LIBNAME := libsgx_uprotected_fs.a
 all: $(BUILD_DIR)/$(LIBNAME)
 
 $(BUILD_DIR)/$(LIBNAME): $(OBJ) | $(BUILD_DIR)
-	$(AR) rcsD $@ $(OBJ)
+	$(call SAY,AR,=>,$@)
+	$(Q)$(AR) rcsD $@ $(OBJ)
 	
 sgx_tprotected_fs_u.h: $(EDGER8R)
-	$(EDGER8R) --header-only --untrusted $(COMMON_DIR)/inc/sgx_tprotected_fs.edl --search-path $(COMMON_DIR)/inc
+	$(call SAY,GEN,=>,$@)
+	$(Q)$(EDGER8R) --header-only --untrusted $(COMMON_DIR)/inc/sgx_tprotected_fs.edl --search-path $(COMMON_DIR)/inc
 
 $(EDGER8R):
 	$(MAKE) -C $(EDGER8R_DIR)
 
 $(OBJDIR)/%.o: %.cpp sgx_tprotected_fs_u.h | $(OBJDIR)
-	$(CXX) $(CXXFLAGS) $(INCLUDE)  -c $< -o $@
+	$(call SAY,CXX,<=,$<)
+	$(Q)$(CXX) $(CXXFLAGS) $(INCLUDE)  -c $< -o $@
 
 $(BUILD_DIR) $(OBJDIR):
 	$(Q)$(MKDIR) $@

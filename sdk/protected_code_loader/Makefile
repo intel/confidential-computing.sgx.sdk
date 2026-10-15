@@ -130,55 +130,55 @@ $(BUILD_DIR):
 .PHONY: $(PCL_LIB)
 $(PCL_LIB):$(PCL_CPP_OBJECTS) $(PCL_ASM_OBJECTS) $(PCL_C_OBJECTS)
 	@echo "library build with DEBUG =" $(DEBUG)
+	$(call SAY,AR,=>,$@)
 	$(Q)$(AR) -rc $@ $^
 	$(Q)$(call assert_nip_only,$@)
-	@echo "AR   <=  $@"
 
     
 .PHONY: $(PCL_SIM_LIB)
 $(PCL_SIM_LIB):$(PCL_SIM_CPP_OBJECTS) $(PCL_ASM_OBJECTS) $(PCL_SIM_C_OBJECTS)
 	@echo "library build with DEBUG =" $(DEBUG)
+	$(call SAY,AR,=>,$@)
 	$(Q)$(AR) -rc $@ $^
 	$(Q)$(call assert_nip_only,$@)
-	@echo "AR   <=  $@"
 
 
 $(OBJDIR)/%.o: %.s
 	$(Q)mkdir -p $(@D)
+	$(call SAY,AS,<=,$<)
 	$(Q)$(CC) $(PCL_LIB_C_FLAGS) -c $< -o $@ 
 	$(Q)$(call rename_nip_sections,$@)
-	@echo "CC  <=  $<"
 
 $(OBJDIR)/%.o: %.c
 	$(Q)mkdir -p $(@D)
+	$(call SAY,CC,<=,$<)
 	$(Q)$(CC) $(PCL_LIB_C_FLAGS) -c $< -o $@
 	$(Q)$(call rename_nip_sections,$@)
-	@echo "CC  <=  $<"
 
 $(OBJDIR)/%.o: %.cpp
 	$(Q)mkdir -p $(@D)
+	$(call SAY,CXX,<=,$<)
 	$(Q)$(CXX) $(PCL_LIB_CPP_FLAGS) -c $< -o $@
 	$(Q)$(call rename_nip_sections,$@)
-	@echo "CXX  <=  $<"
 
 # Simulation objects
 $(SIM_OBJ_DIR)%.o: %.s
 	$(Q)mkdir -p $(@D)
+	$(call SAY,AS,<=,$<)
 	$(Q)$(CC) $(PCL_SIM_LIB_C_FLAGS) -c $< -o $@ 
 	$(Q)$(call rename_nip_sections,$@)
-	@echo "CC  <=  $<"
 
 $(SIM_OBJ_DIR)%.o: %.c
 	$(Q)mkdir -p $(@D)
+	$(call SAY,CC,<=,$<)
 	$(Q)$(CC) $(PCL_SIM_LIB_C_FLAGS) -c $< -o $@
 	$(Q)$(call rename_nip_sections,$@)
-	@echo "CC  <=  $<"
 
 $(SIM_OBJ_DIR)%.o: %.cpp
 	$(Q)mkdir -p $(@D)
+	$(call SAY,CXX,<=,$<)
 	$(Q)$(CXX) $(PCL_SIM_LIB_CPP_FLAGS) -c $< -o $@
 	$(Q)$(call rename_nip_sections,$@)
-	@echo "CXX  <=  $<"
 
 .PHONY: clean_legacy
 # One-off: the pre-per-variant build compiled in-source and archived here. Paths

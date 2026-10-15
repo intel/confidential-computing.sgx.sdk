@@ -40,7 +40,7 @@ endif
 .PHONY: all clean emm_code preparation
 
 all: $(LIB_NAME) | $(BUILD_DIR)
-	$(CP) $(LIB_NAME) $(LIB_STAGED)
+	$(Q)$(CP) $(LIB_NAME) $(LIB_STAGED)
 
 # Fetch the source if missing (honors OFFLINE_BUILD); called by the top-level preparation targets.
 preparation: $(CHECK_SOURCE)
@@ -53,10 +53,12 @@ $(EMM_BUILD):
 	$(Q)$(MKDIR) $@
 
 $(LIB_NAME): $(CHECK_SOURCE) $(OBJS) | $(EMM_BUILD)
-	$(AR) rcs $@ $(OBJS)
+	$(call SAY,AR,=>,$@)
+	$(Q)$(AR) rcs $@ $(OBJS)
 
 $(OBJS): $(OBJDIR)/%.o: %.c | $(OBJDIR)
-	$(CC) -c $(COMMON_FLAGS) $(ENCLAVE_CFLAGS) $(CPPFLAGS) $< -o $@
+	$(call SAY,CC,<=,$<)
+	$(Q)$(CC) -c $(COMMON_FLAGS) $(ENCLAVE_CFLAGS) $(CPPFLAGS) $< -o $@
 
 $(BUILD_DIR):
 	$(Q)$(MKDIR) $@
@@ -70,7 +72,7 @@ ifeq ($(OFFLINE_BUILD),1)
 else ifeq ($(shell git rev-parse --is-inside-work-tree 2> /dev/null), true)
 	git submodule update -f --init --recursive -- $(EMM_DIR)
 else
-	$(RM) -rf $(EMM_DIR)
+	$(Q)$(RM) -rf $(EMM_DIR)
 	git clone -b sgx-emm-1.0.3 https://github.com/intel/sgx-emm.git --depth 1 $(EMM_DIR)
 endif
 

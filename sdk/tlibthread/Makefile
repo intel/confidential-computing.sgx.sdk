@@ -30,10 +30,12 @@ LIBTLIBTHREAD := $(BUILD_DIR)/libtlibthread.a
 all: $(LIBTLIBTHREAD)
 
 $(LIBTLIBTHREAD): $(OBJ) | $(BUILD_DIR)
-	$(AR) rcs $@ $^
+	$(call SAY,AR,=>,$@)
+	$(Q)$(AR) rcs $@ $^
 
 $(OBJDIR)/%.o: %.cpp | $(OBJDIR)
-	$(CXX) -c $(CXXFLAGS) $(CPPFLAGS) $< -o $@
+	$(call SAY,CXX,<=,$<)
+	$(Q)$(CXX) -c $(CXXFLAGS) $(CPPFLAGS) $< -o $@
 
 $(OBJDIR):
 	$(Q)$(MKDIR) $@

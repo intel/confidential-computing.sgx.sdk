@@ -183,51 +183,52 @@ endif
 ######## App Objects ########
 
 App/enclave_u.h: $(SGX_EDGER8R) Enclave/enclave.edl
+	$(call SAY,GEN,=>,$@)
 	$(Q)cd App && $(SGX_EDGER8R) --untrusted ../Enclave/enclave.edl --search-path ../Enclave --search-path $(SGX_SDK)/include
-	@echo "GEN  =>  $@"
 
 App/enclave_u.c: App/enclave_u.h
 
 App/enclave_u.o: App/enclave_u.c
+	$(call SAY,CC,<=,$<)
 	$(Q)$(CC) $(SGX_COMMON_CFLAGS) $(App_C_Flags) -c $< -o $@
-	@echo "CC   <=  $<"
 
 App/%.o: App/%.cpp  App/enclave_u.h
+	$(call SAY,CXX,<=,$<)
 	$(Q)$(CXX) $(SGX_COMMON_CXXFLAGS) $(App_Cpp_Flags) -c $< -o $@
-	@echo "CXX  <=  $<"
 
 $(App_Name): App/enclave_u.o $(App_Cpp_Objects)
+	$(call SAY,LINK,=>,$@)
 	$(Q)$(CXX) $^ -o $@ $(App_Link_Flags)
-	@echo "LINK =>  $@"
 
 ######## Enclave Objects ########
 
 Enclave/enclave_t.h: $(SGX_EDGER8R) Enclave/enclave.edl
+	$(call SAY,GEN,=>,$@)
 	$(Q)cd Enclave && $(SGX_EDGER8R) --trusted ../Enclave/enclave.edl --search-path ../Enclave --search-path $(SGX_SDK)/include
-	@echo "GEN  =>  $@"
 
 Enclave/enclave_t.c: Enclave/enclave_t.h
 
 Enclave/enclave_t.o: Enclave/enclave_t.c
+	$(call SAY,CC,<=,$<)
 	$(Q)$(CC) $(SGX_COMMON_CFLAGS) $(Enclave_C_Flags) -c $< -o $@
-	@echo "CC   <=  $<"
 
 Enclave/%.o: Enclave/%.cpp Enclave/enclave_t.h
+	$(call SAY,CXX,<=,$<)
 	$(Q)$(CXX) $(SGX_COMMON_CXXFLAGS) $(Enclave_Cpp_Flags) -c $< -o $@
-	@echo "CXX  <=  $<"
 
 $(Enclave_Name): Enclave/enclave_t.o $(Enclave_Cpp_Objects)
+	$(call SAY,LINK,=>,$@)
 	$(Q)$(CXX) $^ -o $@ $(Enclave_Link_Flags)
-	@echo "LINK =>  $@"
 
 $(Signed_Enclave_Name): $(Enclave_Name)
 ifeq ($(wildcard $(Enclave_Test_Key)),)
 	@echo "There is no enclave test key<enclave_private_test.pem>."
 	@echo "The project will generate a key<enclave_private_test.pem> for test."
+	$(call SAY,GEN,=>,$(Enclave_Test_Key))
 	$(Q)openssl genrsa -out $(Enclave_Test_Key) -3 3072
 endif
+	$(call SAY,SIGN,=>,$@)
 	$(Q)$(SGX_ENCLAVE_SIGNER) sign -key $(Enclave_Test_Key) -enclave $(Enclave_Name) -out $@ -config $(Enclave_Config_File)
-	@echo "SIGN =>  $@"
 
 clean:
 	$(Q)rm -f .config_* $(App_Name) $(Enclave_Name) $(Signed_Enclave_Name) $(App_Cpp_Objects) App/enclave_u.* $(Enclave_Cpp_Objects) Enclave/enclave_t.* $(Enclave_Test_Key)

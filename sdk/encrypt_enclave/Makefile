@@ -25,12 +25,12 @@ $(BUILD_DIR) $(OBJDIR):
 	$(Q)$(MKDIR) $@
 
 $(OBJDIR)/%.o: %.cpp | $(OBJDIR)
+	$(call SAY,CXX,<=,$<)
 	$(Q)$(CXX) -c $< -o $@ $(CXXFLAGS)
-	@echo "CXX  =>  $@"
 
 $(BUILD_DIR)/$(TOOL_NAME): $(OBJS) | $(BUILD_DIR)
+	$(call SAY,LINK,=>,$@)
 	$(Q)$(CXX) $^ -o $@ $(LINK_FLAGS) $(LDFLAGS)
-	@echo "LINK =>  $@"
 
 .PHONY: clean
 clean:

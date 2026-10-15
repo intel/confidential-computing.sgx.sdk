@@ -57,7 +57,8 @@ OBJECT := $(sort $(addprefix $(OBJDIR)/, $(SOURCE:.c=.o)))
 all: $(OBJECT)
 
 $(OBJDIR)/%.o: %.c | $(OBJDIR)
-	$(CC) $(CFLAGS) $(CPPFLAGS) -c $< -o $@
+	$(call SAY,CC,<=,$<)
+	$(Q)$(CC) $(CFLAGS) $(CPPFLAGS) -c $< -o $@
 
 $(OBJDIR):
 	$(Q)$(MKDIR) $@

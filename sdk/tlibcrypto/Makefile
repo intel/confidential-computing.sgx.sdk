@@ -79,9 +79,10 @@ $(BUILD_DIR):
 	$(Q)$(MKDIR) $@
 
 $(TARGET): $(OBJ) $(SHARED_OBJ) $(C_OBJS) | $(BUILD_DIR)
-	$(CP) $(IPP_LIBS_DIR)/libippcp.a $(LIB_NAME)
-	$(AR) rsD $(LIB_NAME) $(OBJ) $(SHARED_OBJ) $(C_OBJS)
-	$(CP) $(LIB_NAME) $@
+	$(Q)$(CP) $(IPP_LIBS_DIR)/libippcp.a $(LIB_NAME)
+	$(call SAY,AR,=>,$(LIB_NAME))
+	$(Q)$(AR) rsD $(LIB_NAME) $(OBJ) $(SHARED_OBJ) $(C_OBJS)
+	$(Q)$(CP) $(LIB_NAME) $@
 
 # The 'Makefile' prerequisite here and on the %.cpp rule below: ipp/ and the
 # removed sgxssl/ compiled many identically named sources into this same flat
@@ -90,18 +91,22 @@ $(TARGET): $(OBJ) $(SHARED_OBJ) $(C_OBJS) | $(BUILD_DIR)
 # overrides the pattern rule for sgx_sha1.o, so it would not inherit it.
 # SHA1 is already deprecated, remove -Werror
 $(OBJDIR)/sgx_sha1.o: ipp/sgx_sha1.cpp Makefile | $(OBJDIR)
-	$(CXX) -c $(filter-out -Werror,$(CXXFLAGS))  $(CPPFLAGS) $< -o $@
+	$(call SAY,CXX,<=,$<)
+	$(Q)$(CXX) -c $(filter-out -Werror,$(CXXFLAGS))  $(CPPFLAGS) $< -o $@
 
 $(DISP_LIB_NAME): $(C_OBJS) | $(BUILD_DIR)
-	$(AR) rsD $(DISP_LIB_NAME) $(C_OBJS)
+	$(call SAY,AR,=>,$(DISP_LIB_NAME))
+	$(Q)$(AR) rsD $(DISP_LIB_NAME) $(C_OBJS)
 
 # 'Makefile' prerequisite: see the rationale on the sgx_sha1.o rule above.
 $(OBJDIR)/%.o: %.cpp Makefile | $(OBJDIR)
-	$(CXX) -c $(CXXFLAGS) $(CPPFLAGS) $< -o $@
+	$(call SAY,CXX,<=,$<)
+	$(Q)$(CXX) -c $(CXXFLAGS) $(CPPFLAGS) $< -o $@
 
 $(OBJDIR)/%.o: %.c | $(OBJDIR)
 	$(Q)$(MKDIR) $(dir $@)
-	$(CC) -c $(CFLAGS) $(CPPFLAGS) $< -o $@
+	$(call SAY,CC,<=,$<)
+	$(Q)$(CC) -c $(CFLAGS) $(CPPFLAGS) $< -o $@
 
 .PHONY: all
 all: $(TARGET) $(DISP_LIB_NAME)

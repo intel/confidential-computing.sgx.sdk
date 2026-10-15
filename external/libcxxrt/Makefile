@@ -66,10 +66,12 @@ $(OBJDIR):
 	$(Q)$(MKDIR) $@
 
 $(C_OBJS): $(OBJDIR)/%.o: %.c | $(OBJDIR)
-	$(CC) -c  $(CFLAGS)   $(CPPFLAGS) $< -o $@
+	$(call SAY,CC,<=,$<)
+	$(Q)$(CC) -c  $(CFLAGS)   $(CPPFLAGS) $< -o $@
 
 $(CC_OBJS): $(OBJDIR)/%.o: %.cc | $(OBJDIR)
-	$(CXX) -c $(CXXFLAGS) $(CPPFLAGS) $< -o $@
+	$(call SAY,CXX,<=,$<)
+	$(Q)$(CXX) -c $(CXXFLAGS) $(CPPFLAGS) $< -o $@
 
 .PHONY: all preparation
 # The source lists above are globbed at parse time, and the patch adds src/sgx_disable_print.c.
@@ -87,7 +89,8 @@ endif
 preparation: check_stale apply_patch
 
 $(CPPRT): $(OBJS)
-	$(AR) rs $@ $(OBJS)
+	$(call SAY,AR,=>,$@)
+	$(Q)$(AR) rs $@ $(OBJS)
 
 .PHONY: clean_legacy
 # One-off: the pre-per-variant build compiled in-source and archived here. Paths

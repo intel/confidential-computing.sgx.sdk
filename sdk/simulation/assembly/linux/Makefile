@@ -41,7 +41,8 @@ OBJS := $(addprefix $(OBJDIR)/, lowlib.o sgxsim.o)
 all: $(OBJS)
 
 $(OBJDIR)/%.o: %.S | $(OBJDIR)
-	$(CC) $(ASFLAGS) $(CPPFLAGS) -c $< -o $@
+	$(call SAY,AS,<=,$<)
+	$(Q)$(CC) $(ASFLAGS) $(CPPFLAGS) -c $< -o $@
 
 $(OBJDIR):
 	$(Q)$(MKDIR) $@

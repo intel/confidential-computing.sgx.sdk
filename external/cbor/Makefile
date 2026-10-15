@@ -125,12 +125,12 @@ $(call cbor_stamp,$(SGX_CBOR_BUILD)): $(NEED_PATCH) cbor_force
 # Real file targets, so callers need no existence check. $(NEED_PATCH) (empty once
 # stamped) orders fetch/patch before either domain configures under `make -j`.
 $(RAW_LIBCBOR): $(NEED_PATCH) $(call cbor_inputs,$(CBOR_INPUTS_FIND)) $(call cbor_stamp,$(CBOR_BUILD)) $(if $(call cbor_install_incomplete,$(CBOR_BUILD)),cbor_force)
-	@echo "GEN  =>  $@"
+	$(call SAY,GEN,=>,$@)
 # No -DSGX_TRUSTED_CBOR => the patch's enclave block stays inert => pristine libcbor.
 	$(call cbor_build,$(CBOR_BUILD),$(CBOR_CONFIG),$(CBOR_DIR),$(CBOR_INPUTS_FIND))
 
 $(SGX_LIBCBOR): $(NEED_PATCH) $(call cbor_inputs,$(SGX_CBOR_INPUTS_FIND)) $(call cbor_stamp,$(SGX_CBOR_BUILD)) $(if $(call cbor_install_incomplete,$(SGX_CBOR_BUILD)),cbor_force)
-	@echo "GEN  =>  $@"
+	$(call SAY,GEN,=>,$@)
 # The patch sets OUTPUT_NAME=sgx_cbor under SGX_TRUSTED_CBOR, so this installs libsgx_cbor.a directly.
 	$(call cbor_build,$(SGX_CBOR_BUILD),$(SGX_CBOR_CONFIG),$(SGX_CBOR_DIR),$(SGX_CBOR_INPUTS_FIND))
 
@@ -148,7 +148,7 @@ clean_legacy:
 # variants instead of removing $(CBOR_ROOT); the root goes only once it is empty.
 .PHONY: clean
 clean: clean_legacy
-	rm -fr $(addprefix $(CBOR_ROOT)/,$(SGX_BUILD_VARIANTS))
+	$(Q)rm -fr $(addprefix $(CBOR_ROOT)/,$(SGX_BUILD_VARIANTS))
 	$(Q)rmdir --ignore-fail-on-non-empty $(CBOR_ROOT) 2>/dev/null || true
 
 # distclean = clean + revert source to pristine (discard patch + stamp, back to the pinned

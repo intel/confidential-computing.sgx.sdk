@@ -38,15 +38,18 @@ LIB_OBJS := $(sort $(LIB_OBJS))
 all: $(LIB_NAME)
 
 $(LIB_NAME): $(LIB_OBJS) | $(BUILD_DIR)
-	$(AR) rcs $@ $^
+	$(call SAY,AR,=>,$@)
+	$(Q)$(AR) rcs $@ $^
 
 $(OBJDIR)/%.o: %.c | $(OBJDIR)
 	$(Q)$(MKDIR) $(dir $@)
-	$(CC)  $(CFLAGS)   $(CPPFLAGS) -c $< -o $@
+	$(call SAY,CC,<=,$<)
+	$(Q)$(CC)  $(CFLAGS)   $(CPPFLAGS) -c $< -o $@
 
 $(OBJDIR)/%.o: %.cpp | $(OBJDIR)
 	$(Q)$(MKDIR) $(dir $@)
-	$(CXX) $(CXXFLAGS) $(CPPFLAGS) -c $< -o $@
+	$(call SAY,CXX,<=,$<)
+	$(Q)$(CXX) $(CXXFLAGS) $(CPPFLAGS) -c $< -o $@
 
 $(OBJDIR):
 	$(Q)$(MKDIR) $@

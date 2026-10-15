@@ -42,10 +42,12 @@ $(BUILD_DIR):
 	$(Q)$(MKDIR) $@
 
 $(LIBCXX_NAME): $(OBJS) | $(BUILD_DIR)
-	$(AR) rcs $(LIBCXX_NAME) $^
+	$(call SAY,AR,=>,$(LIBCXX_NAME))
+	$(Q)$(AR) rcs $(LIBCXX_NAME) $^
 
 $(OBJDIR)/%.o: src/%.cpp | $(OBJDIR)
-	$(CXX) $(CXXFLAGS) $(CPPFLAGS) -c $< -o $@
+	$(call SAY,CXX,<=,$<)
+	$(Q)$(CXX) $(CXXFLAGS) $(CPPFLAGS) -c $< -o $@
 
 .PHONY: clean
 clean:

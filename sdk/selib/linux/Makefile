@@ -53,10 +53,12 @@ LIBSELIB := $(BUILD_DIR)/libselib.a
 all: $(LIBSELIB)
 
 $(LIBSELIB): $(OBJS) | $(BUILD_DIR)
-	$(AR) rcsD $@ $^
+	$(call SAY,AR,=>,$@)
+	$(Q)$(AR) rcsD $@ $^
 
 $(OBJDIR)/%.o: ../%.cpp | $(OBJDIR)
-	$(CXX) -c $(CXXFLAGS) $(CPPFLAGS) $< -o $@
+	$(call SAY,CXX,<=,$<)
+	$(Q)$(CXX) -c $(CXXFLAGS) $(CPPFLAGS) $< -o $@
 
 $(OBJDIR):
 	$(Q)$(MKDIR) $@

@@ -112,26 +112,32 @@ $(LIBSGX_MM):
 	$(MAKE) -C $(LIBSGX_MM_PATH)
 
 $(LIBTRTS): $(OBJS) $(LIBSGX_MM) | $(BUILD_DIR)
-	$(AR) rsD $@ $(OBJS) 
-	$(MKDIR) $(BUILD_DIR)/.libsgx_mm
-	$(RM) $(BUILD_DIR)/.libsgx_mm/* && cd $(BUILD_DIR)/.libsgx_mm && $(AR) x $(LIBSGX_MM)
-	$(AR) rsD $@ $(BUILD_DIR)/.libsgx_mm/*.o
+	$(call SAY,AR,=>,$@)
+	$(Q)$(AR) rsD $@ $(OBJS) 
+	$(Q)$(MKDIR) $(BUILD_DIR)/.libsgx_mm
+	$(Q)$(RM) $(BUILD_DIR)/.libsgx_mm/* && cd $(BUILD_DIR)/.libsgx_mm && $(AR) x $(LIBSGX_MM)
+	$(Q)$(AR) rsD $@ $(BUILD_DIR)/.libsgx_mm/*.o
 	$(Q)$(RM) -rf $(BUILD_DIR)/.libsgx_mm
 
 $(LIBOSSLFIPS): $(OSSL_FIPS_OBJ) | $(BUILD_DIR)
-	$(AR) rsD $@ $(OSSL_FIPS_OBJ)
+	$(call SAY,AR,=>,$@)
+	$(Q)$(AR) rsD $@ $(OSSL_FIPS_OBJ)
 
 $(OBJDIR)/%.o: %.c | $(OBJDIR)
-	$(CC) $(CFLAGS) $(TCFLAGS) -c $< -o $@
+	$(call SAY,CC,<=,$<)
+	$(Q)$(CC) $(CFLAGS) $(TCFLAGS) -c $< -o $@
 
 $(OBJDIR)/trts_aex.o: ../trts_aex.cpp | $(OBJDIR)
-	$(CXX) $(CXXFLAGS) $(TCFLAGS) -c $< -o $@
+	$(call SAY,CXX,<=,$<)
+	$(Q)$(CXX) $(CXXFLAGS) $(TCFLAGS) -c $< -o $@
 
 $(OBJDIR)/ema_rt.o: ../ema_rt.c | $(OBJDIR)
-	$(CC) $(CFLAGS) $(TCFLAGS) -c $< -o $@
+	$(call SAY,CC,<=,$<)
+	$(Q)$(CC) $(CFLAGS) $(TCFLAGS) -c $< -o $@
 
 $(OBJDIR)/%.o: %.S | $(OBJDIR)
-	$(CC) $(CFLAGS) $(TCFLAGS) -c $< -o $@
+	$(call SAY,AS,<=,$<)
+	$(Q)$(CC) $(CFLAGS) $(TCFLAGS) -c $< -o $@
 
 $(OBJDIR):
 	$(Q)$(MKDIR) $@

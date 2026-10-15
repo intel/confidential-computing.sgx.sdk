@@ -260,7 +260,7 @@ Building
   make sdk DEBUG=1
   ```
 
-- To show the full command lines of the build (useful when diagnosing a build failure, e.g. with a newer toolchain), add `V=1` to a build target such as `make sdk`, `make sdk_install_pkg` or `make enclave_runtime`. It also makes the CMake-built dependencies verbose; CMake's own `VERBOSE=1` is accepted as an alias. It only changes what is printed, never what is built. The installation steps of the makefile shipped inside the SDK installer (also run by `make rpm_sdk_pkg`) are not covered:
+- By default the build prints one short line per build step, naming the source it compiles or the file it produces (`CXX  <=  sdk/tlibc/foo.cpp`, `LINK =>  build/linux/sgx_sign`), plus warnings and errors. To see the full command line of every step instead (useful when diagnosing a build failure, e.g. with a newer toolchain), add `V=1` to a build target such as `make sdk`, `make sdk_install_pkg` or `make enclave_runtime`. It also makes the CMake-built and automake-built dependencies print their commands, and prints the full compiler output of tlibc, compiler-rt and tlibcxx, which by default goes to a `*.stderr.log` file in the build directory. CMake's `VERBOSE=1` is accepted as an alias. Neither changes what is built, only what is printed. The installation steps of the makefile shipped inside the SDK installer (also run by `make rpm_sdk_pkg`) are not covered:
   ```bash
   make sdk V=1
   ```

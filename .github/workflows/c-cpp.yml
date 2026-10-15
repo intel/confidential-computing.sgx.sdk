@@ -56,10 +56,11 @@ env:
   CCACHE_KEY: ""
 
 jobs:
-  # Cheap static check, independent of the build: every command a makefile silences
-  # must stay visible under `make V=1` (bare `@` only on message lines; see verbose.mk).
+  # Cheap static check, independent of the build: the build-output rules in verbose.mk
+  # (each build step announced by one SAY line and silenced with $(Q), so that
+  # `make V=1` shows every command; a bare `@` only on message lines).
   make-verbosity:
-    name: "Makefile V=1 lint"
+    name: "Makefile output lint"
     # Internal runner like the other jobs: GitHub-hosted ones cannot check this repo out.
     runs-on: ${{ vars.RUNNER_CI_BUILD || 'ubuntu-latest' }}
     timeout-minutes: 5
@@ -69,7 +70,7 @@ jobs:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0  # v7.0.0
         with:
           submodules: false
-      - name: Check that make V=1 shows every command
+      - name: Check the build-output rules
         shell: bash
         run: |
           set -euo pipefail
@@ -339,7 +340,8 @@ jobs:
         fi
         echo "make jobs: ${jobs:-serial}"
         # 'preparation' stays serial: it does git submodule / patch work.
-        make preparation
+        # V=1: CI logs show every full command (a local build prints short "CC <= x" lines).
+        make preparation V=1
         # Re-prepare and build in a loopback-only network namespace, so any fetch fails the job.
         # Unprivileged if user namespaces are allowed, else sudo (host) or root (container).
         offline() {
@@ -358,8 +360,8 @@ jobs:
           echo "::error::the network is still reachable inside the offline sandbox"
           exit 1
         fi
-        offline make preparation OFFLINE_BUILD=1
-        offline make $jobs sdk_install_pkg OFFLINE_BUILD=1
+        offline make preparation OFFLINE_BUILD=1 V=1
+        offline make $jobs sdk_install_pkg OFFLINE_BUILD=1 V=1
 
     - name: Build PSW packages (${{ matrix.pkg-type }})
       shell: bash
@@ -372,11 +374,11 @@ jobs:
         # FLATTEN_PKG_OUT_DIR=1 drops packages straight into installer/<type>/ (no per-pkg subdirs)
         # so the collect step can glob them flat. This builds only the PSW packages (enclave_common,
         # urts, headers); the SDK package is NOT part of this set.
-        FLATTEN_PKG_OUT_DIR=1 make $jobs ${{ matrix.psw-pkg-target }}
+        FLATTEN_PKG_OUT_DIR=1 make $jobs ${{ matrix.psw-pkg-target }} V=1
         # Optional, manual-only: also build the SDK RPM on the CentOS leg. Off by default.
         if [ "${{ matrix.pkg-type }}" = "rpm" ] && [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.build_sdk_rpm }}" = "true" ]; then
           echo "Building SDK RPM (build_sdk_rpm=true)"
-          FLATTEN_PKG_OUT_DIR=1 make $jobs rpm_sdk_pkg
+          FLATTEN_PKG_OUT_DIR=1 make $jobs rpm_sdk_pkg V=1
         fi
 
     - name: ccache statistics
@@ -586,7 +588,8 @@ jobs:
         run: |
           echo "::add-matcher::.github/problem-matchers/gtest.json"
           rc=0
-          make test || rc=$?
+          # V=1: CI logs show every full command (a local build prints short "CXX <= x" lines).
+          make test V=1 || rc=$?
           echo "::remove-matcher owner=gtest::"
           echo "::remove-matcher owner=unit-tests::"
           exit "$rc"

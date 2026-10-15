@@ -113,13 +113,15 @@ vpath %.c   $(TLS_DIR):$(TLDR_DIR)
 all: $(LIBTRTS)
 
 $(LIBTRTS): $(TRTS_OBJS) $(TINST_OBJS) $(LOWLIB_OBJS) $(TLS_OBJS) $(TLDR_OBJS) | $(BUILD_DIR)
-	$(AR) rcsD $@ $(TRTS_OBJS) $(TINST_OBJS) $(LOWLIB_OBJS) $(TLS_OBJS) $(TLDR_OBJS)
+	$(call SAY,AR,=>,$@)
+	$(Q)$(AR) rcsD $@ $(TRTS_OBJS) $(TINST_OBJS) $(LOWLIB_OBJS) $(TLS_OBJS) $(TLDR_OBJS)
 
 # ------------------------------------------------------------
 $(TRTS1_OBJS):    CPPFLAGS += -I$(COMMON_DIR)/inc/tlibc \
                              -I$(SIM_DIR)/tinst/
 $(TRTS2_OBJS): $(OBJDIR)/%.o: %.cpp | $(OBJDIR)
-	$(CXX) -c $(filter-out -fstack-protector-strong, $(CXXFLAGS)) -I$(SIM_DIR)/tinst/ $(CPPFLAGS) $< -o $@
+	$(call SAY,CXX,<=,$<)
+	$(Q)$(CXX) -c $(filter-out -fstack-protector-strong, $(CXXFLAGS)) -I$(SIM_DIR)/tinst/ $(CPPFLAGS) $< -o $@
 
 
 # Explicitly disable optimization for tRTS simulation library,
@@ -141,21 +143,24 @@ $(TLDR_C_OBJS):  CPPFLAGS += -I$(COMMON_DIR)/inc/internal/linux/ \
 $(TLDR_ASM_OBJS): ASFLAGS += -I$(SIM_DIR)/assembly/
 
 $(OBJDIR)/%.o: %.cpp | $(OBJDIR)
-	$(CXX) -c $(CXXFLAGS) $(CPPFLAGS) $< -o $@
+	$(call SAY,CXX,<=,$<)
+	$(Q)$(CXX) -c $(CXXFLAGS) $(CPPFLAGS) $< -o $@
 
 # Explicit include roots are needed for moved object output paths; these asm
 # sources include headers like linux/linux-regs.h from common/inc/internal.
 $(OBJDIR)/%.o: %.S | $(OBJDIR)
-	$(CC) -c $(ASFLAGS) -I$(SIM_DIR)/assembly -I$(SIM_DIR)/assembly/linux -I$(LINUX_SDK_DIR)/trts -I$(COMMON_DIR)/inc/internal $< -o $@
+	$(call SAY,AS,<=,$<)
+	$(Q)$(CC) -c $(ASFLAGS) -I$(SIM_DIR)/assembly -I$(SIM_DIR)/assembly/linux -I$(LINUX_SDK_DIR)/trts -I$(COMMON_DIR)/inc/internal $< -o $@
 
 $(OBJDIR)/%.o: %.c | $(OBJDIR)
-	$(CC) -c $(CFLAGS) $(CPPFLAGS) $< -o $@
+	$(call SAY,CC,<=,$<)
+	$(Q)$(CC) -c $(CFLAGS) $(CPPFLAGS) $< -o $@
 
 $(OBJDIR):
-	$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 $(BUILD_DIR):
-	$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 .PHONY: clean
 clean:

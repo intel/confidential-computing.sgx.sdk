@@ -12,7 +12,7 @@ IPP_SOURCE = ipp-crypto
 # it used to need between passes.
 INSTALL_DIR=install_$(SUB_DIR)
 IPP_BUILD_DIR=build_$(SUB_DIR)
-IPP_CONFIG = -B$(IPP_BUILD_DIR) -DCMAKE_VERBOSE_MAKEFILE=on -DCMAKE_INSTALL_PREFIX=./$(INSTALL_DIR)
+IPP_CONFIG = -B$(IPP_BUILD_DIR) -DCMAKE_INSTALL_PREFIX=./$(INSTALL_DIR)
 # Turn off the build of Crypto Multi Buffer library
 IPP_CONFIG += -DNO_CRYPTO_MB:BOOL=TRUE
 # Ignore the CMAKE C/C++ compiler check to avoid conflicts with mitigation options
@@ -74,17 +74,18 @@ include ../prepare_submodule.mk
 # partial or not-yet-patched header, and concurrent writers converge.
 EXPORT_STAGE = $(IPP_SOURCE)/$(INSTALL_DIR)/sgx_export
 all: build_ipp
-	# Copy the library, header files and license to the target folder
-	$(MKDIR) $(OUT_DIR)
-	$(CP) $(IPP_SOURCE)/$(INSTALL_DIR)/lib/intel64/libippcp.a $(OUT_DIR)
-	$(RM) -rf $(EXPORT_STAGE)
-	$(MKDIR) $(EXPORT_STAGE)/inc $(EXPORT_STAGE)/license ./license
-	$(CP) $(IPP_SOURCE)/$(INSTALL_DIR)/include/* $(EXPORT_STAGE)/inc/
-	patch $(IPP_SOURCE)/$(INSTALL_DIR)/include/ippcp.h -i ./inc/ippcp21u12.patch -o $(EXPORT_STAGE)/inc/ippcp.h
-	$(CP) $(IPP_SOURCE)/LICENSE $(EXPORT_STAGE)/license/
-	mv -f $(EXPORT_STAGE)/inc/* ./inc/
-	mv -f $(EXPORT_STAGE)/license/* ./license/
-	$(RM) -rf $(EXPORT_STAGE)
+	@# Copy the library, header files and license to the target folder
+	$(Q)$(MKDIR) $(OUT_DIR)
+	$(Q)$(CP) $(IPP_SOURCE)/$(INSTALL_DIR)/lib/intel64/libippcp.a $(OUT_DIR)
+	$(Q)$(RM) -rf $(EXPORT_STAGE)
+	$(Q)$(MKDIR) $(EXPORT_STAGE)/inc $(EXPORT_STAGE)/license ./license
+	$(Q)$(CP) $(IPP_SOURCE)/$(INSTALL_DIR)/include/* $(EXPORT_STAGE)/inc/
+	$(call SAY,GEN,=>,./inc/ippcp.h)
+	$(Q)patch $(IPP_SOURCE)/$(INSTALL_DIR)/include/ippcp.h -i ./inc/ippcp21u12.patch -o $(EXPORT_STAGE)/inc/ippcp.h
+	$(Q)$(CP) $(IPP_SOURCE)/LICENSE $(EXPORT_STAGE)/license/
+	$(Q)mv -f $(EXPORT_STAGE)/inc/* ./inc/
+	$(Q)mv -f $(EXPORT_STAGE)/license/* ./license/
+	$(Q)$(RM) -rf $(EXPORT_STAGE)
 
 # Only the LOAD/CF mitigation variants need the system assembler to support the
 # CVE-2020-0551 options; the no-mitigation build never requests them. Mirrors
@@ -124,7 +125,8 @@ preparation: check_stale apply_patch
 # ensure_patched fetches/patches only when the stamp says so (a silent no-op once stamped),
 # under a flock, so concurrent flavour builds cannot race on the submodule.
 build_ipp: check_mitigation_toolchain ensure_patched
-	cd $(IPP_SOURCE) && \
+	$(call SAY,GEN,=>,$(IPP_SOURCE)/$(IPP_BUILD_DIR))
+	$(Q)cd $(IPP_SOURCE) && \
 	if ! printf '%s\n' '$(subst ','\'',$(IPP_CONFIGURE_ID))' | cmp -s - $(IPP_CONFIGURE_STAMP); then \
 		$(RM) -rf $(IPP_BUILD_DIR) && \
 		$(IPP_CONFIGURE) && \
@@ -133,15 +135,15 @@ build_ipp: check_mitigation_toolchain ensure_patched
 ifeq ($(DRY_RUN),)
 	cd $(IPP_SOURCE)/$(IPP_BUILD_DIR) && $(MAKE) ippcp_s
 # The install tree persists too: refresh it so it mirrors this build exactly.
-	$(RM) -rf $(IPP_SOURCE)/$(INSTALL_DIR)
+	$(Q)$(RM) -rf $(IPP_SOURCE)/$(INSTALL_DIR)
 	cd $(IPP_SOURCE)/$(IPP_BUILD_DIR) && $(MAKE) install
 else
 	@echo "dry run: would build ippcp_s in $(IPP_SOURCE)/$(IPP_BUILD_DIR) and install it to $(IPP_SOURCE)/$(INSTALL_DIR)"
 endif
 
 disp: all
-	@echo Generating SGX dispatcher code
-	cd $(IPP_SOURCE)/tools/ipp_custom_library_tool_python && \
+	$(call SAY,GEN,=>,$(CURDIR)/../../sdk/tlibcrypto/ipp/ipp_disp/intel64)
+	$(Q)cd $(IPP_SOURCE)/tools/ipp_custom_library_tool_python && \
 		awk -F, '/IPPAPI\(/ {print $$2}' $(CURDIR)/inc/ippcp.h | awk '{print $$1}' > functions.txt && \
 		python3 clt.py -g -p ./ -ff functions.txt -arch intel64 -d sse42 avx2 avx512ifma -root ../../$(INSTALL_DIR) --prefix sgx_disp_ && \
 		./build_custom_library_intel64.sh 2> /dev/null && \
@@ -151,5 +153,5 @@ disp: all
 clean:
 # build_*/install_* are the per-variant trees; build/ and install/ are the
 # pre-split layout (the source is now gated by the .sgx_patched stamp instead).
-	$(RM) -rf $(IPP_SOURCE)/build_* $(IPP_SOURCE)/install_*
-	$(RM) -rf $(IPP_SOURCE)/build $(IPP_SOURCE)/install
+	$(Q)$(RM) -rf $(IPP_SOURCE)/build_* $(IPP_SOURCE)/install_*
+	$(Q)$(RM) -rf $(IPP_SOURCE)/build $(IPP_SOURCE)/install

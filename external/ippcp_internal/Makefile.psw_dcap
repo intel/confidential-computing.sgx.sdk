@@ -34,7 +34,9 @@ include ../../buildenv.mk
 DIR = $(CURDIR)
 
 INSTALL_DIR=install
-IPP_CONFIG = -Bbuild -DCMAKE_VERBOSE_MAKEFILE=on -DCMAKE_INSTALL_PREFIX=./$(INSTALL_DIR)
+# OFF rather than absent: cmake reruns on an existing build/, whose cache would
+# keep an earlier ON. VERBOSE=1 (exported by V=1) still shows full commands.
+IPP_CONFIG = -Bbuild -DCMAKE_VERBOSE_MAKEFILE=OFF -DCMAKE_INSTALL_PREFIX=./$(INSTALL_DIR)
 
 # Ignore the CMAKE C/C++ compiler check to avoid conflicts with mitigation options
 IPP_CONFIG += -DCMAKE_C_COMPILER_WORKS=TRUE -DCMAKE_CXX_COMPILER_WORKS=TRUE 
@@ -62,18 +64,20 @@ OUT_DIR = lib/linux/$(ARCH)/$(SUB_DIR)/
 
 .PHONY: all build_ipp
 all: build_ipp
-	# copy the built out lib, header files and license to the target folder
-	$(MKDIR) $(OUT_DIR)
-	$(CP) $(IPP_SOURCE)/$(INSTALL_DIR)/lib/intel64/libippcp.a $(OUT_DIR)
-	$(CP) $(IPP_SOURCE)/$(INSTALL_DIR)/include/* ./inc/
-	patch $(IPP_SOURCE)/$(INSTALL_DIR)/include/ippcp.h -i ./inc/ippcp21u12.patch -o ./inc/ippcp.h
-	$(MKDIR) license
-	$(CP) ipp-crypto/LICENSE ./license/
+	@# copy the built out lib, header files and license to the target folder
+	$(Q)$(MKDIR) $(OUT_DIR)
+	$(Q)$(CP) $(IPP_SOURCE)/$(INSTALL_DIR)/lib/intel64/libippcp.a $(OUT_DIR)
+	$(Q)$(CP) $(IPP_SOURCE)/$(INSTALL_DIR)/include/* ./inc/
+	$(call SAY,GEN,=>,./inc/ippcp.h)
+	$(Q)patch $(IPP_SOURCE)/$(INSTALL_DIR)/include/ippcp.h -i ./inc/ippcp21u12.patch -o ./inc/ippcp.h
+	$(Q)$(MKDIR) license
+	$(Q)$(CP) ipp-crypto/LICENSE ./license/
 
 build_ipp:
-	cd $(IPP_SOURCE) && cmake CMakeLists.txt $(IPP_CONFIG) && cd build && make ippcp_s && make install
+	$(call SAY,GEN,=>,$(IPP_SOURCE)/build)
+	$(Q)cd $(IPP_SOURCE) && cmake CMakeLists.txt $(IPP_CONFIG) && cd build && make ippcp_s && make install
 
 
 .PHONY: clean
 clean:
-	$(RM) -rf $(IPP_SOURCE)/build $(IPP_SOURCE)/$(INSTALL_DIR)
+	$(Q)$(RM) -rf $(IPP_SOURCE)/build $(IPP_SOURCE)/$(INSTALL_DIR)

@@ -48,16 +48,17 @@ all: $(TCMALLOC)
 # rebuilds independently rather than reusing the first variant's objects.
 libtcmalloc:
 	$(Q)$(MKDIR) $(GPERF_BUILD)
-	cd $(GPERF_BUILD) && \
+	$(call SAY,GEN,=>,$(GPERF_BUILD)/.libs/libtcmalloc_minimal.a)
+	$(Q)cd $(GPERF_BUILD) && \
 		( test -f Makefile || \
 			CFLAGS="$(CFLAGS)" \
 			CXXFLAGS="$(CXXFLAGS)" \
 			ENCLAVE_CFLAGS="$(ENCLAVE_CFLAGS)" \
 			ENCLAVE_CXXFLAGS="$(ENCLAVE_CXXFLAGS)" ../$(SRCDIR)/autogen.sh $(DEBUG_FLAG) ) \
-		&& $(MAKE)
+		&& $(MAKE) AM_DEFAULT_VERBOSITY=0
 
 $(TCMALLOC): libtcmalloc | $(BUILD_DIR)
-	$(CP) $(GPERF_BUILD)/.libs/libtcmalloc_minimal.a $@
+	$(Q)$(CP) $(GPERF_BUILD)/.libs/libtcmalloc_minimal.a $@
 
 $(BUILD_DIR):
 	$(Q)$(MKDIR) $@

@@ -53,22 +53,26 @@ vpath %.cc $(LINUXDIR)
 vpath %.cpp memory_manage .
 
 $(OBJDIR):
-	$(MKDIR) $(OBJDIR)
+	$(Q)$(MKDIR) $(OBJDIR)
 
 $(LIBCXXRT_STAMP): $(OBJDIR) $(LIBCXXRT_LIB)
-	$(RM) -r $(LIBCXXRT_OBJDIR)
-	$(MKDIR) $(LIBCXXRT_OBJDIR)
-	cd $(LIBCXXRT_OBJDIR) && $(AR) x $(LIBCXXRT_LIB)
-	touch $(LIBCXXRT_STAMP)
+	$(Q)$(RM) -r $(LIBCXXRT_OBJDIR)
+	$(Q)$(MKDIR) $(LIBCXXRT_OBJDIR)
+	$(call SAY,AR,=>,$@)
+	$(Q)cd $(LIBCXXRT_OBJDIR) && $(AR) x $(LIBCXXRT_LIB)
+	$(Q)touch $(LIBCXXRT_STAMP)
 
 $(OBJDIR)/%.o: %.c | $(OBJDIR)
-	$(CC) -c  $(CFLAGS)   $(CPPFLAGS) $< -o $@
+	$(call SAY,CC,<=,$<)
+	$(Q)$(CC) -c  $(CFLAGS)   $(CPPFLAGS) $< -o $@
 
 $(OBJDIR)/%.o: %.cc | $(OBJDIR)
-	$(CXX) -c $(CXXFLAGS) $(CPPFLAGS) $< -o $@
+	$(call SAY,CXX,<=,$<)
+	$(Q)$(CXX) -c $(CXXFLAGS) $(CPPFLAGS) $< -o $@
 
 $(OBJDIR)/%.o: %.cpp | $(OBJDIR)
-	$(CXX) -c $(CXXFLAGS) $(CPPFLAGS) $< -o $@
+	$(call SAY,CXX,<=,$<)
+	$(Q)$(CXX) -c $(CXXFLAGS) $(CPPFLAGS) $< -o $@
 
 
 .PHONY: all
@@ -76,7 +80,7 @@ all: $(CPPRT)
 
 # File target, not phony: the copy reruns only when the source header changes.
 $(LIBUNWIND_DIR)/include/pthread_compat.h: linux/pthread_compat.h
-	$(CP) $< $@
+	$(Q)$(CP) $< $@
 
 .PHONY: prepare-libunwind
 prepare-libunwind: $(LIBUNWIND_DIR)/include/pthread_compat.h
@@ -85,7 +89,8 @@ $(LIBCXXRT_LIB):
 	$(MAKE) -C $(LINUX_EXTERNAL_DIR)/libcxxrt
 
 $(CPPRT): $(OBJS) $(LIBCXXRT_STAMP) prepare-libunwind libunwind | $(BUILD_DIR)
-	$(CP) $(LIBUNWIND_LIB) $(CPPRT)
+	$(Q)$(CP) $(LIBUNWIND_LIB) $(CPPRT)
+	$(call SAY,AR,=>,$@)
 	$(Q)LIBCXXRT_OBJ="$(wildcard $(LIBCXXRT_OBJDIR)/*.o)"; \
 	$(AR) rs $@ $(OBJS) $$LIBCXXRT_OBJ
 
@@ -95,9 +100,10 @@ $(CPPRT): $(OBJS) $(LIBCXXRT_STAMP) prepare-libunwind libunwind | $(BUILD_DIR)
 # entirely and keep the incremental outputs intact. autogen.sh only runs on a cache
 # miss, i.e. the first build for this variant.
 libunwind: prepare-libunwind
-	$(MKDIR) $(LIBUNWIND_BUILD)
-	test -f $(LIBUNWIND_LIB) || (cd $(LIBUNWIND_BUILD) && CFLAGS="$(CFLAGS)" $(LIBUNWIND_DIR)/autogen.sh)
-	$(MAKE) -C $(LIBUNWIND_BUILD) -j$(shell nproc)
+	$(Q)$(MKDIR) $(LIBUNWIND_BUILD)
+	$(call SAY,GEN,=>,$(LIBUNWIND_LIB))
+	$(Q)test -f $(LIBUNWIND_LIB) || (cd $(LIBUNWIND_BUILD) && CFLAGS="$(CFLAGS)" $(LIBUNWIND_DIR)/autogen.sh)
+	$(MAKE) -C $(LIBUNWIND_BUILD) -j$(shell nproc) AM_DEFAULT_VERBOSITY=0
 
 $(BUILD_DIR):
 	$(Q)$(MKDIR) $@

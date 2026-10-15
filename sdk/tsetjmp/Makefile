@@ -57,10 +57,12 @@ LIBLONGJMP_NAME    := $(BUILD_DIR)/libsgx_tsetjmp.a
 all: $(LIBLONGJMP_NAME)
 
 $(LIBLONGJMP_NAME): $(LIBLONGJMP_OBJS) | $(BUILD_DIR)
-	$(AR) rcs $@ $^
+	$(call SAY,AR,=>,$@)
+	$(Q)$(AR) rcs $@ $^
 
 $(OBJDIR)/%.o: %.S | $(OBJDIR)
-	$(CC)  $(ASFLAGS)  $(CPPFLAGS) -c $< -o $@
+	$(call SAY,AS,<=,$<)
+	$(Q)$(CC)  $(ASFLAGS)  $(CPPFLAGS) -c $< -o $@
 
 $(OBJDIR):
 	$(Q)$(MKDIR) $@

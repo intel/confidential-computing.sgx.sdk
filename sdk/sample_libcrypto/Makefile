@@ -63,13 +63,16 @@ $(BUILD_DIR) $(OBJDIR):
 all: $(BUILD_DIR)/$(LIBSAMPLECRYPTO)
 
 $(BUILD_DIR)/$(LIBSAMPLECRYPTO): $(OBJS) $(C_OBJS) | $(BUILD_DIR)
-	$(CXX) $(CXXFLAGS) -shared -Wl,-soname,$(LIBSAMPLECRYPTO) $^ -o $@ $(LDFLAGS)	
+	$(call SAY,LINK,=>,$@)
+	$(Q)$(CXX) $(CXXFLAGS) -shared -Wl,-soname,$(LIBSAMPLECRYPTO) $^ -o $@ $(LDFLAGS)	
 
 $(C_OBJS): $(OBJDIR)/%.o: $(IPPDISP_DIR)/%.c | $(OBJDIR)
-	$(CC) $(CFLAGS) -c $< -o $@
+	$(call SAY,CC,<=,$<)
+	$(Q)$(CC) $(CFLAGS) -c $< -o $@
 
 $(OBJS): $(OBJDIR)/%.o: %.cpp | $(OBJDIR)
-	$(CXX) $(CXXFLAGS) $(CPPFLAGS) -c $< -o $@
+	$(call SAY,CXX,<=,$<)
+	$(Q)$(CXX) $(CXXFLAGS) $(CPPFLAGS) -c $< -o $@
 
 .PHONY: clean
 clean:

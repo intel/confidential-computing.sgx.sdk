@@ -44,29 +44,34 @@ LIBC_NAME    := $(BUILD_DIR)/libtlibc.a
 all: $(LIBC_NAME)
 
 $(LIBC_NAME): $(LIBC_OBJS_FULL) | $(BUILD_DIR)
-	$(AR) rcs $@ $^
+	$(call SAY,AR,=>,$@)
+	$(Q)$(AR) rcs $@ $^
 
 $(OBJDIR)/string/consttime_memequal.o: string/consttime_memequal.c | $(OBJDIR)
 	$(Q)$(MKDIR) $(dir $@)
-	$(CC)  $(filter-out -O2,$(CFLAGS)) -O1 $(CPPFLAGS) -c $< -o $@
+	$(call SAY,CC,<=,$<)
+	$(Q)$(CC)  $(filter-out -O2,$(CFLAGS)) -O1 $(CPPFLAGS) -c $< -o $@
 	
 $(OBJDIR)/%.o: %.c | $(OBJDIR)
 	$(Q)$(MKDIR) $(dir $@)
-	$(CC)  $(CFLAGS)   $(CPPFLAGS) -c $< -o $@
+	$(call SAY,CC,<=,$<)
+	$(Q)$(CC)  $(CFLAGS)   $(CPPFLAGS) -c $< -o $@
 
 $(OBJDIR)/%.o: %.cpp | $(OBJDIR)
 	$(Q)$(MKDIR) $(dir $@)
-	$(CXX) $(CXXFLAGS) $(CPPFLAGS) -c $< -o $@
+	$(call SAY,CXX,<=,$<)
+	$(Q)$(CXX) $(CXXFLAGS) $(CPPFLAGS) -c $< -o $@
 
 $(OBJDIR)/%.o: %.S | $(OBJDIR)
 	$(Q)$(MKDIR) $(dir $@)
-	$(CC)  $(ASFLAGS)  $(CPPFLAGS) -c $< -o $@
+	$(call SAY,AS,<=,$<)
+	$(Q)$(CC)  $(ASFLAGS)  $(CPPFLAGS) -c $< -o $@
 
 $(OBJDIR):
 	$(Q)$(MKDIR) $@
 
 $(BUILD_DIR):
-	$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 .PHONY: clean
 clean:

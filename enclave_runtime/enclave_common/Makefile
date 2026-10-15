@@ -58,14 +58,17 @@ all: $(LIBSGX_ENCLAVE_COMMON) $(LIBSGX_ENCLAVE_COMMON_STATIC) | $(BUILD_DIR)
 	$(Q)$(CP) $(LIBSGX_ENCLAVE_COMMON_STATIC) $|
 
 $(LIBSGX_ENCLAVE_COMMON): $(OBJ) $(LIBWRAPPER)
-	$(CXX) $(CXXFLAGS) -shared -Wl,-soname=$(LIBSGX_ENCLAVE_COMMON_MAJOR) $(LIB) -o $@ $(OBJ) $(LDFLAGS)
+	$(call SAY,LINK,=>,$@)
+	$(Q)$(CXX) $(CXXFLAGS) -shared -Wl,-soname=$(LIBSGX_ENCLAVE_COMMON_MAJOR) $(LIB) -o $@ $(OBJ) $(LDFLAGS)
 
 $(LIBSGX_ENCLAVE_COMMON_STATIC): $(OBJ) $(LIBWRAPPER)
-	$(CP) $(LIBWRAPPER) $@
-	$(AR) rcs $@ $(OBJ)
+	$(Q)$(CP) $(LIBWRAPPER) $@
+	$(call SAY,AR,=>,$@)
+	$(Q)$(AR) rcs $@ $(OBJ)
 
 $(OBJ): %.o: %.cpp
-	$(CXX) -c $(CXXFLAGS) $(INC) $< -o $@
+	$(call SAY,CXX,<=,$<)
+	$(Q)$(CXX) -c $(CXXFLAGS) $(INC) $< -o $@
 
 $(LIBWRAPPER):
 	$(MAKE) -C $(COMMON_DIR)/se_wrapper/ BUILD_DIR=$(BUILD_DIR)

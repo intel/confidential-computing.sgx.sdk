@@ -63,7 +63,7 @@ $(BUILD_DIR):
 # $(NEED_PATCH) forces fetch/patch before configure (it is empty once the source is stamped).
 # Configure out-of-source, build, then install the archive into $(SGX_OMP_DIR).
 $(LIBOMP): $(NEED_PATCH)
-	@echo "GEN  =>  $(LIBOMP)"
+	$(call SAY,GEN,=>,$@)
 	$(Q)cmake -S $(abspath $(OMP_DIR)/final) -B $(SGX_OMP_BUILD) $(SGX_OMP_CONFIG) -DCMAKE_INSTALL_PREFIX=$(abspath $(SGX_OMP_DIR))
 	$(Q)$(MAKE) -C $(SGX_OMP_BUILD)
 	$(Q)$(MAKE) -C $(SGX_OMP_BUILD) install
@@ -78,7 +78,7 @@ clean_legacy:
 # variants instead of removing $(OMP_ROOT); the root goes only once it is empty.
 .PHONY: clean
 clean: clean_legacy
-	$(RM) -rf $(addprefix $(OMP_ROOT)/,$(SGX_BUILD_VARIANTS)) $(BUILD_DIR)/libsgx_omp.a
+	$(Q)$(RM) -rf $(addprefix $(OMP_ROOT)/,$(SGX_BUILD_VARIANTS)) $(BUILD_DIR)/libsgx_omp.a
 	$(Q)rmdir --ignore-fail-on-non-empty $(OMP_ROOT) 2>/dev/null || true
 
 .PHONY: rebuild

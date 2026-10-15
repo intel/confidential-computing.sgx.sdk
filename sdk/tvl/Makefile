@@ -38,11 +38,12 @@ $(OBJDIR):
 	$(Q)$(MKDIR) $@
 
 $(OBJDIR)/%.o: %.cpp | $(OBJDIR)
-	$(CXX) $(ENCLAVE_CXXFLAGS) $(TVL_INC) -c $< -o $@
-	@echo "CXX  <=  $<"
+	$(call SAY,CXX,<=,$<)
+	$(Q)$(CXX) $(ENCLAVE_CXXFLAGS) $(TVL_INC) -c $< -o $@
 
 $(BUILD_DIR)/$(TVL_NAME): $(TVL_OBJS_FULL) | $(BUILD_DIR)
-	$(AR) rsD $@ $^
+	$(call SAY,AR,=>,$@)
+	$(Q)$(AR) rsD $@ $^
 
 
 .PHONY: clean

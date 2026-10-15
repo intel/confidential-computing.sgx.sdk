@@ -58,10 +58,12 @@ LIBNAME := $(BUILD_DIR)/libsgx_dh.a
 all: $(LIBNAME)
 
 $(LIBNAME): $(OBJ) | $(BUILD_DIR)
-	$(AR) rcs $@ $^
+	$(call SAY,AR,=>,$@)
+	$(Q)$(AR) rcs $@ $^
 
 $(OBJDIR)/%.o: %.cpp | $(OBJDIR)
-	$(CXX) $(CXXFLAGS) $(INCLUDE)  -c $< -o $@
+	$(call SAY,CXX,<=,$<)
+	$(Q)$(CXX) $(CXXFLAGS) $(INCLUDE)  -c $< -o $@
 
 $(OBJDIR):
 	$(Q)$(MKDIR) $@

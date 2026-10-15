@@ -34,10 +34,11 @@ all: $(BUILD_DIR)/$(TSERVICE_SIM_LIB)
 $(BUILD_DIR)/$(TSERVICE_SIM_LIB): $(EC_DH_LIB) $(TSEAL_LIB) $(SE_LIB) | $(BUILD_DIR)
 	$(Q)$(MKDIR) $(BUILD_DIR)/.tservice_sim
 	$(Q)$(RM) -f $(BUILD_DIR)/.tservice_sim/* $@
-	cd $(BUILD_DIR)/.tservice_sim && $(AR) x $(EC_DH_LIB)
-	cd $(BUILD_DIR)/.tservice_sim && $(AR) x $(TSEAL_LIB)
-	cd $(BUILD_DIR)/.tservice_sim && $(AR) x $(SE_LIB)
-	$(AR) rsD $@ $(BUILD_DIR)/.tservice_sim/*.o
+	$(call SAY,AR,=>,$@)
+	$(Q)cd $(BUILD_DIR)/.tservice_sim && $(AR) x $(EC_DH_LIB)
+	$(Q)cd $(BUILD_DIR)/.tservice_sim && $(AR) x $(TSEAL_LIB)
+	$(Q)cd $(BUILD_DIR)/.tservice_sim && $(AR) x $(SE_LIB)
+	$(Q)$(AR) rsD $@ $(BUILD_DIR)/.tservice_sim/*.o
 	$(Q)$(RM) -rf  $(BUILD_DIR)/.tservice_sim
 
 $(EC_DH_LIB):

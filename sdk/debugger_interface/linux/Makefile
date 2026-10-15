@@ -47,16 +47,19 @@ test:
 
 .PHONY:install
 install: $(BUILD_DIR)/$(TARGET) | $(GDB_OUT_DIR) $(GDB_PLUGINS_FILES)
-	$(CP) $(GDB_PLUGINS_FILES) $(GDB_OUT_DIR)
+	$(Q)$(CP) $(GDB_PLUGINS_FILES) $(GDB_OUT_DIR)
 
 $(BUILD_DIR)/$(TARGET): $(OBJS) | $(BUILD_DIR)
-	$(CC) $(CFLAGS) -shared -o $@ $^ $(LDLIBS) $(COMMON_LDFLAGS) -Wl,--gc-sections
+	$(call SAY,LINK,=>,$@)
+	$(Q)$(CC) $(CFLAGS) -shared -o $@ $^ $(LDLIBS) $(COMMON_LDFLAGS) -Wl,--gc-sections
 
 $(addprefix $(OBJDIR)/, $(OBJ1)): $(OBJDIR)/%.o: $(COMMON_DIR)/src/%.c | $(OBJDIR)
-	$(CC) -c $(CFLAGS) $(CPPFLAGS) $< -o $@
+	$(call SAY,CC,<=,$<)
+	$(Q)$(CC) -c $(CFLAGS) $(CPPFLAGS) $< -o $@
 
 $(addprefix $(OBJDIR)/, $(OBJ2)): $(OBJDIR)/%.o: %.c | $(OBJDIR)
-	$(CC) -c $(CFLAGS) $(CPPFLAGS) $< -o $@
+	$(call SAY,CC,<=,$<)
+	$(Q)$(CC) -c $(CFLAGS) $(CPPFLAGS) $< -o $@
 
 $(GDB_OUT_DIR):
 	$(Q)$(MKDIR) $@

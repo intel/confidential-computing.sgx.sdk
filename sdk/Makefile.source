@@ -112,17 +112,18 @@ ifndef SERVTD_ATTEST
 $(LIBTLIBC): tlibthread compiler-rt tsafecrt tsetjmp tmm_rsrv | $(BUILD_DIR)
 	$(MAKE) -C tlibc/ -j$(shell nproc) $(call SUBMAKE_STDERR,tlibc)
 	$(Q)$(MKDIR) $(BUILD_DIR)/.compiler-rt $(BUILD_DIR)/.tlibthread $(BUILD_DIR)/.tsafecrt $(BUILD_DIR)/.tsetjmp $(BUILD_DIR)/.tmm_rsrv
+	$(call SAY,AR,=>,$@)
 	$(Q)$(RM) -f $(BUILD_DIR)/.compiler-rt/*   && cd $(BUILD_DIR)/.compiler-rt && $(AR) x $(BUILD_DIR)/libcompiler-rt.a
 	$(Q)$(RM) -f $(BUILD_DIR)/.tlibthread/*    && cd $(BUILD_DIR)/.tlibthread && $(AR) x $(BUILD_DIR)/libtlibthread.a
 	$(Q)$(RM) -f $(BUILD_DIR)/.tsafecrt/*      && cd $(BUILD_DIR)/.tsafecrt   && $(AR) x $(BUILD_DIR)/libsgx_tsafecrt.a
 	$(Q)$(RM) -f $(BUILD_DIR)/.tsetjmp/*.o     && cd $(BUILD_DIR)/.tsetjmp    && $(AR) x $(BUILD_DIR)/libsgx_tsetjmp.a
 	$(Q)$(RM) -f $(BUILD_DIR)/.tmm_rsrv/*.o    && cd $(BUILD_DIR)/.tmm_rsrv   && $(AR) x $(BUILD_DIR)/libsgx_tmm_rsrv.a
-	$(CP) $(BUILD_DIR)/libtlibc.a $@
-	$(AR) qD $@ $(BUILD_DIR)/.compiler-rt/*.o
-	$(AR) qD $@ $(BUILD_DIR)/.tlibthread/*.o
-	$(AR) qD $@ $(BUILD_DIR)/.tsafecrt/*.o
-	$(AR) qD $@ $(BUILD_DIR)/.tsetjmp/*.o
-	$(AR) qD $@ $(BUILD_DIR)/.tmm_rsrv/*.o
+	$(Q)$(CP) $(BUILD_DIR)/libtlibc.a $@
+	$(Q)$(AR) qD $@ $(BUILD_DIR)/.compiler-rt/*.o
+	$(Q)$(AR) qD $@ $(BUILD_DIR)/.tlibthread/*.o
+	$(Q)$(AR) qD $@ $(BUILD_DIR)/.tsafecrt/*.o
+	$(Q)$(AR) qD $@ $(BUILD_DIR)/.tsetjmp/*.o
+	$(Q)$(AR) qD $@ $(BUILD_DIR)/.tmm_rsrv/*.o
 	$(Q)$(RM) -rf $(BUILD_DIR)/.compiler-rt
 	$(Q)$(RM) -rf $(BUILD_DIR)/.tlibthread $(BUILD_DIR)/.tsafecrt 
 	$(Q)$(RM) -rf $(BUILD_DIR)/.tsetjmp $(BUILD_DIR)/.tmm_rsrv
@@ -130,15 +131,16 @@ else
 $(LIBTLIBC): tlibthread tsafecrt tsetjmp tmm_rsrv | $(BUILD_DIR)
 	$(MAKE) -C tlibc/ SERVTD_ATTEST=1 -j$(shell nproc) $(call SUBMAKE_STDERR,tlibc)
 	$(Q)$(MKDIR) $(BUILD_DIR)/.tlibthread $(BUILD_DIR)/.tsafecrt $(BUILD_DIR)/.tsetjmp  $(BUILD_DIR)/.tmm_rsrv
+	$(call SAY,AR,=>,$@)
 	$(Q)$(RM) -f $(BUILD_DIR)/.tlibthread/*    && cd $(BUILD_DIR)/.tlibthread && $(AR) x $(BUILD_DIR)/libtlibthread.a
 	$(Q)$(RM) -f $(BUILD_DIR)/.tsafecrt/*      && cd $(BUILD_DIR)/.tsafecrt   && $(AR) x $(BUILD_DIR)/libsgx_tsafecrt.a
 	$(Q)$(RM) -f $(BUILD_DIR)/.tsetjmp/*       && cd $(BUILD_DIR)/.tsetjmp    && $(AR) x $(BUILD_DIR)/libsgx_tsetjmp.a
 	$(Q)$(RM) -f $(BUILD_DIR)/.tmm_rsrv/*      && cd $(BUILD_DIR)/.tmm_rsrv    && $(AR) x $(BUILD_DIR)/libsgx_tmm_rsrv.a
-	$(CP) $(BUILD_DIR)/libtlibc.a $@
-	$(AR) qD $@ $(BUILD_DIR)/.tlibthread/*.o
-	$(AR) qD $@ $(BUILD_DIR)/.tsafecrt/*.o
-	$(AR) qD $@ $(BUILD_DIR)/.tsetjmp/*.o
-	$(AR) qD $@ $(BUILD_DIR)/.tmm_rsrv/*.o
+	$(Q)$(CP) $(BUILD_DIR)/libtlibc.a $@
+	$(Q)$(AR) qD $@ $(BUILD_DIR)/.tlibthread/*.o
+	$(Q)$(AR) qD $@ $(BUILD_DIR)/.tsafecrt/*.o
+	$(Q)$(AR) qD $@ $(BUILD_DIR)/.tsetjmp/*.o
+	$(Q)$(AR) qD $@ $(BUILD_DIR)/.tmm_rsrv/*.o
 endif
 
 .PHONY: tlibthread
@@ -179,11 +181,13 @@ tcxx: $(LIBTCXX)
 $(LIBTCXX): cpprt tlibcxx
 	$(Q)$(MKDIR) $(BUILD_DIR)/.tlibcxx
 	$(Q)$(RM) -f $(BUILD_DIR)/.tlibcxx/*
+	$(call SAY,AR,=>,$@)
 	$(Q)cd $(BUILD_DIR)/.tlibcxx    && $(AR) x $(BUILD_DIR)/libcxx.a
-	$(CP) $(BUILD_DIR)/libcpprt.a $@
-	$(AR) qD $@ $(BUILD_DIR)/.tlibcxx/*.o
+	$(Q)$(CP) $(BUILD_DIR)/libcpprt.a $@
+	$(Q)$(AR) qD $@ $(BUILD_DIR)/.tlibcxx/*.o
 ifdef SERVTD_ATTEST
 	$(Q)$(MKDIR) $(BUILD_DIR)/.cpprt
+	$(call SAY,AR,=>,$@)
 	$(Q)$(RM) -f $(BUILD_DIR)/.cpprt/*   && cd $(BUILD_DIR)/.cpprt && $(AR) x $(BUILD_DIR)/libcpprt.a
 else
 	$(Q)$(RM) -rf $(BUILD_DIR)/.tlibcxx
@@ -196,7 +200,7 @@ cpprt: libcxxrt
 .PHONY: tlibcxx
 tlibcxx: $(BUILD_DIR)
 	$(MAKE) -C tlibcxx/ $(call SUBMAKE_STDERR,tlibcxx)
-	$(CP) tlibcxx/README.sgx $(BUILD_DIR)/libc++_Changes_SGX.txt
+	$(Q)$(CP) tlibcxx/README.sgx $(BUILD_DIR)/libc++_Changes_SGX.txt
 
 # ---------------------------------------------------
 #  tse
@@ -209,10 +213,11 @@ tservice: $(LIBTSE)
 $(LIBTSE): $(BUILD_DIR)/libselib.a $(BUILD_DIR)/libtSeal.a $(BUILD_DIR)/libsgx_dh.a
 	$(Q)$(MKDIR) $(BUILD_DIR)/.tservice
 	$(Q)$(RM) -f $(BUILD_DIR)/.tservice/*
-	cd $(BUILD_DIR)/.tservice && $(AR) x $(BUILD_DIR)/libtSeal.a
-	cd $(BUILD_DIR)/.tservice && $(AR) x $(BUILD_DIR)/libsgx_dh.a
-	$(CP) $(BUILD_DIR)/libselib.a $@
-	$(AR) rsD $@ $(BUILD_DIR)/.tservice/*.o
+	$(call SAY,AR,=>,$@)
+	$(Q)cd $(BUILD_DIR)/.tservice && $(AR) x $(BUILD_DIR)/libtSeal.a
+	$(Q)cd $(BUILD_DIR)/.tservice && $(AR) x $(BUILD_DIR)/libsgx_dh.a
+	$(Q)$(CP) $(BUILD_DIR)/libselib.a $@
+	$(Q)$(AR) rsD $@ $(BUILD_DIR)/.tservice/*.o
 	$(Q)$(RM) -rf  $(BUILD_DIR)/.tservice
 
 .PHONY: selib
@@ -352,7 +357,7 @@ sgx_encrypt: tservice
 	$(MAKE) -C encrypt_enclave
 
 $(BUILD_DIR):
-	$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 .PHONY: servtd_attest
 servtd_attest: tstdc tcxx edger8r
