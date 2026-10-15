@@ -46,21 +46,25 @@ CC  ?= gcc
 CXX ?= g++
 CXX_VERSION_MAJOR := $(shell $(CXX) -dumpversion | cut -f1 -d.)
 CET_FLAGS := $(shell [ "$(CXX_VERSION_MAJOR)" -ge 8 ] 2>/dev/null && echo -fcf-protection)
+# Repository-relative __FILE__, so a failure's location (and the file/line gtest
+# puts in report.xml) means the same thing from every test directory -- and maps
+# onto the PR diff in CI. Also GCC 8. Leaves debug info and coverage paths alone.
+FILE_MAP_FLAGS := $(shell [ "$(CXX_VERSION_MAJOR)" -ge 8 ] 2>/dev/null && echo -fmacro-prefix-map=$(ROOT_PATH)/=)
 
 include $(ROOT_PATH)/coverage.mk
 
 CXXFLAGS := -std=c++17 -fPIE -fPIC -Wnon-virtual-dtor -fstack-protector \
-            -ffunction-sections $(CET_FLAGS) $(WARNINGS) \
+            -ffunction-sections $(CET_FLAGS) $(FILE_MAP_FLAGS) $(WARNINGS) \
             $(TEST_CXXFLAGS) $(COVERAGE_CXXFLAGS)
 # gnu11, not c11: se_event.c relies on syscall() and struct timespec, which
 # strict ISO mode hides. The product build compiles these sources with gcc's
 # default gnu dialect too.
 CFLAGS   := -std=gnu11 -fPIE -fPIC -fstack-protector \
-            -ffunction-sections $(CET_FLAGS) $(WARNINGS) \
+            -ffunction-sections $(CET_FLAGS) $(FILE_MAP_FLAGS) $(WARNINGS) \
             $(TEST_CFLAGS) $(COVERAGE_CFLAGS)
 LDFLAGS  := $(TEST_LDFLAGS) -lpthread -ldl $(COVERAGE_LDFLAGS)
 
-.PHONY: all test clean gtest check-prereqs
+.PHONY: all test clean gtest check-prereqs drop-report
 
 # Two phases: the object rules need the gtest headers to exist already.
 all: gtest
@@ -68,6 +72,16 @@ all: gtest
 
 test: all
 	$(BIN_PATH)/UnitTests --gtest_output=xml:$(BIN_PATH)/report.xml
+
+# gtest writes the report only on a clean exit, so a crashed run -- or a failed
+# build -- would leave the previous, passing one behind. Drop it at the very
+# start of the build chain whenever `test` is requested; building from the
+# `test` recipe instead would race the `all` goal in `make -j all test`.
+drop-report:
+	rm -f $(BIN_PATH)/report.xml
+ifneq ($(filter test,$(MAKECMDGOALS)),)
+check-prereqs: drop-report
+endif
 
 gtest: check-prereqs
 	+$(MAKE) -C $(EXTERNAL_PATH)

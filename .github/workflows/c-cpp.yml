@@ -520,3 +520,143 @@ jobs:
           # ($GITHUB_STEP_SUMMARY). It exits non-zero iff any test failed, which
           # we propagate so the job reflects the overall result.
           SGX_MODE=SIM ./test/run_tests.sh
+
+  # Host-side gtest unit tests: root `make test` discovers every component with a
+  # `test` target and runs its UnitTests binary. Independent of the SDK build (no
+  # `needs`), so it runs in parallel with it. Only the googletest submodule is
+  # needed -- no `make preparation`, no other submodules. ~1 min cold.
+  unit-tests:
+    name: "Unit tests (gtest)"
+    # Small and quick (~1 min, light parallel build): the regular runner suffices.
+    runs-on: ${{ vars.RUNNER_CI_BUILD || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read  # "Show counts on this job": find its own check run
+      checks: write  # "Publish results check", "Show counts on this job"
+    env:
+      # dorny's check; named after this job so the two read as a pair.
+      DETAILS_CHECK: "Unit tests (gtest) details"
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0  # v7.0.0
+        with:
+          submodules: false
+          # The tests run the PR's code; keep the token out of .git/config.
+          persist-credentials: false
+
+      - name: Install build prerequisites
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          # cmake builds googletest; libssl-dev for the components whose tests link -lcrypto.
+          sudo apt-get install -y --no-install-recommends build-essential cmake libssl-dev
+
+      - name: Fetch googletest
+        shell: bash
+        run: git submodule update --init --depth 1 external/gtest/src
+
+      # The matcher turns each gtest `<file>:<line>: Failure` into an error
+      # annotation on the PR diff -- unittest.mk makes those paths
+      # repository-relative. Works without any token permissions, forks included.
+      - name: Build + run unit tests
+        id: tests
+        shell: bash
+        run: |
+          echo "::add-matcher::.github/problem-matchers/gtest.json"
+          rc=0
+          make test || rc=$?
+          echo "::remove-matcher owner=gtest::"
+          echo "::remove-matcher owner=unit-tests::"
+          exit "$rc"
+
+      # A check run titled with the counts ("82 passed, 0 failed and 0 skipped"),
+      # with per-report and per-suite tables. gtest's XML reads as JUnit. Created
+      # with the job token, so GitHub files it under whichever workflow of the
+      # commit it picks -- often not this one; the next step copies its tables
+      # onto this job's own check.
+      # Needs `checks: write`, which a PR from a fork never gets -- skip it
+      # there; the annotations above still cover it.
+      - name: Publish results check
+        id: report
+        if: >-
+          !cancelled() &&
+          (github.event_name != 'pull_request' ||
+           github.event.pull_request.head.repo.full_name == github.repository)
+        uses: dorny/test-reporter@eaa763f6ffc21c7a37837f56cd5f9737f27fc6c8  # v1.8.0
+        with:
+          name: ${{ env.DETAILS_CHECK }}
+          path: "**/test/build/release/bin/report.xml"
+          reporter: java-junit
+          list-tests: failed
+          # Its JUnit reader ignores gtest's file/line and would pin these on
+          # report.xml; the problem matcher already annotates the source.
+          max-annotations: 0
+          # Only this makes the check itself conclude `failure`.
+          fail-on-error: true
+
+      # Put the counts on this job's own line in the checks list and copy dorny's
+      # tables into this job's check, whose run is the latest of its workflow
+      # and so stays in the PR's merge box. dorny's check can be dropped from
+      # there, once a later run of the workflow it was filed under supersedes
+      # it. The reports cannot show a component that failed to build or crashed
+      # (it writes none), so a red `make test` with no failed test is called out
+      # rather than shown as all-passed.
+      - name: Show counts on this job
+        if: ${{ !cancelled() && steps.report.outputs.passed != '' }}
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd  # v8.0.0
+        env:
+          JOB_NAME: "Unit tests (gtest)"  # must match the job's `name:`
+          PASSED: ${{ steps.report.outputs.passed }}
+          FAILED: ${{ steps.report.outputs.failed }}
+          SKIPPED: ${{ steps.report.outputs.skipped }}
+          REPORT_URL: ${{ steps.report.outputs.url_html }}
+          TESTS_OUTCOME: ${{ steps.tests.outcome }}
+        with:
+          script: |
+            const {PASSED, FAILED, SKIPPED, REPORT_URL, TESTS_OUTCOME, JOB_NAME, DETAILS_CHECK} = process.env;
+            const {owner, repo} = context.repo;
+            let title = `${PASSED} passed, ${FAILED} failed, ${SKIPPED} skipped`;
+            if (TESTS_OUTCOME === 'failure' && FAILED === '0') {
+              title += '; make test failed outside the reports (build error or crash)';
+            }
+            // No URL when no report existed at all: dorny then sets the counts
+            // (all 0) but creates no check.
+            let summary = 'No test reports were found, so no results check was published; see the job log.';
+            const reportId = (REPORT_URL.match(/\/runs\/(\d+)$/) || [])[1];
+            if (reportId) {
+              summary = `Also published as [${DETAILS_CHECK}](${REPORT_URL}).`;
+              try {
+                const {data} = await github.rest.checks.get({owner, repo, check_run_id: Number(reportId)});
+                summary = `${data.output.summary || ''}\n\n${summary}`;
+              } catch (e) {
+                core.warning(`could not copy the tables from ${REPORT_URL}: ${e.message}`);
+              }
+            }
+            const jobs = await github.paginate(
+              github.rest.actions.listJobsForWorkflowRunAttempt, {
+                owner,
+                repo,
+                run_id: context.runId,
+                attempt_number: Number(process.env.GITHUB_RUN_ATTEMPT),
+              });
+            const job = jobs.find(j => j.name === JOB_NAME);
+            if (!job) {
+              core.warning(`no job named "${JOB_NAME}" in this run`);
+              return;
+            }
+            // A job's id is also its check run's id.
+            await github.rest.checks.update({
+              owner,
+              repo,
+              check_run_id: job.id,
+              output: {title, summary: summary.slice(0, 65535)},
+            });
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
+        with:
+          name: unit-test-reports
+          path: "**/test/build/release/bin/report.xml"
+          if-no-files-found: ignore

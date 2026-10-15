@@ -307,7 +307,11 @@ COV_GOALS := ut-components
 test:
 # Discovery reads the git index, so a tree without one would pass silently.
 	@test -n "$(UT_DIRS)" || { echo "no directory declares a 'test' target"; exit 1; }
-	@set -e; for d in $(UT_DIRS); do echo "=== test: $$d"; $(MAKE) -C $$d test; done
+# Every component runs even after one fails, so a single regression does not
+# hide the results of the rest; the target still fails if any of them did.
+	@failed=; for d in $(UT_DIRS); do echo "=== test: $$d"; \
+	    $(MAKE) -C $$d test || failed="$$failed $$d"; done; \
+	test -z "$$failed" || { echo "unit tests failed in:$$failed"; exit 1; }
 
 # The libraries themselves, not just the test binaries: their sources no test
 # reaches have to reach the report as uncovered.
