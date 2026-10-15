@@ -41,19 +41,19 @@ $(LIB_NAME): $(LIB_OBJS) | $(BUILD_DIR)
 	$(AR) rcs $@ $^
 
 $(OBJDIR)/%.o: %.c | $(OBJDIR)
-	@$(MKDIR) $(dir $@)
+	$(Q)$(MKDIR) $(dir $@)
 	$(CC)  $(CFLAGS)   $(CPPFLAGS) -c $< -o $@
 
 $(OBJDIR)/%.o: %.cpp | $(OBJDIR)
-	@$(MKDIR) $(dir $@)
+	$(Q)$(MKDIR) $(dir $@)
 	$(CXX) $(CXXFLAGS) $(CPPFLAGS) -c $< -o $@
 
 $(OBJDIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 $(BUILD_DIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
    
 .PHONY: clean
 clean:
-	@$(RM) -r $(OBJDIR) $(LIB_NAME)
+	$(Q)$(RM) -r $(OBJDIR) $(LIB_NAME)

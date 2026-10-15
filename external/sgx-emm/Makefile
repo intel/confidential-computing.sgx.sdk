@@ -47,10 +47,10 @@ preparation: $(CHECK_SOURCE)
 	@:
 
 $(OBJDIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 $(EMM_BUILD):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 $(LIB_NAME): $(CHECK_SOURCE) $(OBJS) | $(EMM_BUILD)
 	$(AR) rcs $@ $(OBJS)
@@ -59,7 +59,7 @@ $(OBJS): $(OBJDIR)/%.o: %.c | $(OBJDIR)
 	$(CC) -c $(COMMON_FLAGS) $(ENCLAVE_CFLAGS) $(CPPFLAGS) $< -o $@
 
 $(BUILD_DIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 emm_code:
 ifeq ($(OFFLINE_BUILD),1)
@@ -78,8 +78,8 @@ endif
 # One-off: the pre-per-variant build compiled in-source and archived here. Paths
 # are literal, never variables, so an overridden build dir cannot widen the delete.
 clean_legacy:
-	@$(RM) emm_src/*.o libsgx_mm.a
+	$(Q)$(RM) emm_src/*.o libsgx_mm.a
 
 clean: clean_legacy
-	@$(RM) -r $(addprefix build_,$(SGX_BUILD_VARIANTS)) $(LIB_STAGED) *.bak *~
+	$(Q)$(RM) -r $(addprefix build_,$(SGX_BUILD_VARIANTS)) $(LIB_STAGED) *.bak *~
 

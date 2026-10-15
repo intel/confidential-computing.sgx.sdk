@@ -32,13 +32,13 @@ all: $(BUILD_DIR)/$(TSERVICE_SIM_LIB)
 
 # Removed first: `ar r` replaces members but never drops stale ones.
 $(BUILD_DIR)/$(TSERVICE_SIM_LIB): $(EC_DH_LIB) $(TSEAL_LIB) $(SE_LIB) | $(BUILD_DIR)
-	@$(MKDIR) $(BUILD_DIR)/.tservice_sim
-	@$(RM) -f $(BUILD_DIR)/.tservice_sim/* $@
+	$(Q)$(MKDIR) $(BUILD_DIR)/.tservice_sim
+	$(Q)$(RM) -f $(BUILD_DIR)/.tservice_sim/* $@
 	cd $(BUILD_DIR)/.tservice_sim && $(AR) x $(EC_DH_LIB)
 	cd $(BUILD_DIR)/.tservice_sim && $(AR) x $(TSEAL_LIB)
 	cd $(BUILD_DIR)/.tservice_sim && $(AR) x $(SE_LIB)
 	$(AR) rsD $@ $(BUILD_DIR)/.tservice_sim/*.o
-	@$(RM) -rf  $(BUILD_DIR)/.tservice_sim
+	$(Q)$(RM) -rf  $(BUILD_DIR)/.tservice_sim
 
 $(EC_DH_LIB):
 	$(MAKE) -C $(EC_DH_LIB_DIR)
@@ -50,15 +50,15 @@ $(SE_LIB):
 	$(MAKE) -C $(SE_LIB_DIR)
 
 $(BUILD_DIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 .PHONY: clean
 clean:
 	$(MAKE) -C $(EC_DH_LIB_DIR) clean
 	$(MAKE) -C $(TSEAL_LIB_DIR) clean
 	$(MAKE) -C $(SE_LIB_DIR)    clean
-	@$(RM) *.o $(TSERVICE_SIM_LIB) $(BUILD_DIR)/$(TSERVICE_SIM_LIB)
-	@$(RM) $(COMMON_DIR)/src/*.o
+	$(Q)$(RM) *.o $(TSERVICE_SIM_LIB) $(BUILD_DIR)/$(TSERVICE_SIM_LIB)
+	$(Q)$(RM) $(COMMON_DIR)/src/*.o
 
 .PHONY: rebuild
 rebuild:

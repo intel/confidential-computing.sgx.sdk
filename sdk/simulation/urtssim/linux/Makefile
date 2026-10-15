@@ -123,7 +123,7 @@ $(LIBURTSSIM_SHARED): simasm uinst driver_api wrapper uae_service_sim $(OBJ) $(O
 	$(CXX) $(CXXFLAGS) -shared -Wl,-soname=$(SONAME) $(OBJ) $(OBJ6) $(LDFLAGS) $(LDLIBS) -o $@
 
 $(BUILD_DIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 $(OBJ6): | uinst simasm driver_api
 
@@ -134,7 +134,7 @@ $(CPP_OBJ): $(OBJDIR)/%.o: %.cpp | $(OBJDIR)
 	$(CXX) -c $(CXXFLAGS) $(CPPFLAGS) $< -o $@
 
 $(OBJDIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 .PHONY: wrapper
 wrapper:
@@ -168,8 +168,8 @@ $(LIBURTS_DEPLOY):../urts_deploy.c | $(BUILD_DIR)
 .PHONY: clean
 clean::
 	+$(MAKE) -C test clean
-	@$(RM) *.o $(LIBURTSSIM_SHARED) $(LIBURTS_DEPLOY)
-	@$(RM) -r $(OBJDIR)
+	$(Q)$(RM) *.o $(LIBURTSSIM_SHARED) $(LIBURTS_DEPLOY)
+	$(Q)$(RM) -r $(OBJDIR)
 	$(MAKE) -C $(COMMON_DIR)/se_wrapper                                    clean
 	$(MAKE) -C $(SIM_DIR)/driver_api/                                      clean
 	$(MAKE) -C $(SIM_DIR)/assembly/                                        clean

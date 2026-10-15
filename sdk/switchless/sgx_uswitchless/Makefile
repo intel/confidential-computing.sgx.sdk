@@ -84,19 +84,19 @@ all: $(BUILD_DIR)/$(OUT_LIB)
 build_src: $(BUILD_DIR)/$(OUT_LIB)
 
 $(BUILD_DIR)/$(OUT_LIB): $(ALL_OBJS) | $(BUILD_DIR)
-	@$(AR) rcs $@ $^
+	$(Q)$(AR) rcs $@ $^
 	@echo "$(GREEN)LINK => $@$(NC)"
 
 $(C_OBJS): $(OBJDIR)/%.o: $(SL_DIR_SRCS)/%.c sgx_tswitchless_u.h | $(OBJDIR)
-	@$(CXX) $(SL_CXXFLAGS) -c $< -o $@
+	$(Q)$(CXX) $(SL_CXXFLAGS) -c $< -o $@
 	@echo "$(CXX) <= $@"
 
 $(CPP_OBJS): $(OBJDIR)/%.o: $(SL_DIR_SRCS)/%.cpp | $(OBJDIR)
-	@$(CXX) $(SL_CXXFLAGS) -c $< -o $@
+	$(Q)$(CXX) $(SL_CXXFLAGS) -c $< -o $@
 	@echo "$(CXX) <= $@"
 
 $(BUILD_DIR) $(OBJDIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 
 sgx_tswitchless_u.h: $(EDGER8R)
@@ -107,5 +107,5 @@ $(EDGER8R):
 
 
 clean:
-	@$(RM) -f $(OUT_LIB) $(ALL_OBJS) $(CPP_OBJS) $(BUILD_DIR)/$(OUT_LIB) sgx_tswitchless_u.h
+	$(Q)$(RM) -f $(OUT_LIB) $(ALL_OBJS) $(CPP_OBJS) $(BUILD_DIR)/$(OUT_LIB) sgx_tswitchless_u.h
 

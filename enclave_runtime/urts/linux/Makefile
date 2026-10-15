@@ -100,9 +100,9 @@ LIBURTS_MAJOR         := $(LIBURTS).$(call get_major_version,URTS_VERSION)
 
 .PHONY: all
 all: $(LIBURTS) | $(BUILD_DIR)
-	@$(CP) $(LIBURTS)          $|/$(LIBURTS_FULL)
-	@$(LN) $(LIBURTS_FULL)     $|/$(LIBURTS_MAJOR)
-	@$(LN) $(LIBURTS_MAJOR)    $|/$(LIBURTS)
+	$(Q)$(CP) $(LIBURTS)          $|/$(LIBURTS_FULL)
+	$(Q)$(LN) $(LIBURTS_FULL)     $|/$(LIBURTS_MAJOR)
+	$(Q)$(LN) $(LIBURTS_MAJOR)    $|/$(LIBURTS)
 
 .PHONY: unittests test
 unittests:
@@ -131,12 +131,12 @@ ittnotify:
 	CFLAGS= CXXFLAGS= $(MAKE) -C $(VTUNE_DIR)/sdk/src/ittnotify
 
 $(BUILD_DIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 .PHONY: clean
 clean::
 	+$(MAKE) -C test clean
-	@$(RM) *.o $(LIBURTS) \
+	$(Q)$(RM) *.o $(LIBURTS) \
 		$(BUILD_DIR)/$(LIBURTS)           \
 		$(BUILD_DIR)/$(LIBURTS_FULL)      \
 		$(BUILD_DIR)/$(LIBURTS_MAJOR)

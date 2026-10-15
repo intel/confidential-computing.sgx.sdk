@@ -52,6 +52,7 @@ CET_FLAGS := $(shell [ "$(CXX_VERSION_MAJOR)" -ge 8 ] 2>/dev/null && echo -fcf-p
 FILE_MAP_FLAGS := $(shell [ "$(CXX_VERSION_MAJOR)" -ge 8 ] 2>/dev/null && echo -fmacro-prefix-map=$(ROOT_PATH)/=)
 
 include $(ROOT_PATH)/coverage.mk
+include $(ROOT_PATH)/verbose.mk
 
 CXXFLAGS := -std=c++17 -fPIE -fPIC -Wnon-virtual-dtor -fstack-protector \
             -ffunction-sections $(CET_FLAGS) $(FILE_MAP_FLAGS) $(WARNINGS) \
@@ -87,10 +88,10 @@ gtest: check-prereqs
 	+$(MAKE) -C $(EXTERNAL_PATH)
 
 check-prereqs:
-	@test -f $(EXTERNAL_PATH)/src/CMakeLists.txt || { \
+	$(Q)test -f $(EXTERNAL_PATH)/src/CMakeLists.txt || { \
 	    echo "googletest sources not found ($(EXTERNAL_PATH)/src);"; \
 	    echo "run 'git submodule update --init external/gtest/src' in the repository root."; exit 1; }
-	@for f in $(PREREQ_FILES); do test -e "$$f" || { \
+	$(Q)for f in $(PREREQ_FILES); do test -e "$$f" || { \
 	    echo "prerequisite not found ($$f);"; \
 	    echo "run 'make dcap_prebuilts' in the repository root."; exit 1; }; done
 
@@ -117,7 +118,7 @@ $(OBJ_SRC_PATH)/%.o: $(SRC_PATH)/%.c | $(OBJ_SRC_PATH)
 	$(CC) -c $(CFLAGS) $(SRC_INCLUDE) $< -o $@
 
 $(BIN_PATH) $(OBJ_TEST_PATH) $(OBJ_MOCK_PATH) $(OBJ_SRC_PATH):
-	@mkdir -p $@
+	$(Q)mkdir -p $@
 
 # After `all`, so the `coverage` target it brings in does not take over as the
 # default goal.

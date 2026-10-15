@@ -72,7 +72,7 @@ $(OBJDIR)/%.o: %.cpp | $(OBJDIR)
 	$(CXX) -c $(CXXFLAGS) $(CPPFLAGS) $< -o $@
 
 $(OBJDIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 .PHONY: clean
 clean:

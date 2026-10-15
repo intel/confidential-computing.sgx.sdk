@@ -86,7 +86,7 @@ $(LIBCXXRT_LIB):
 
 $(CPPRT): $(OBJS) $(LIBCXXRT_STAMP) prepare-libunwind libunwind | $(BUILD_DIR)
 	$(CP) $(LIBUNWIND_LIB) $(CPPRT)
-	@LIBCXXRT_OBJ="$(wildcard $(LIBCXXRT_OBJDIR)/*.o)"; \
+	$(Q)LIBCXXRT_OBJ="$(wildcard $(LIBCXXRT_OBJDIR)/*.o)"; \
 	$(AR) rs $@ $(OBJS) $$LIBCXXRT_OBJ
 
 .PHONY: libunwind
@@ -100,16 +100,16 @@ libunwind: prepare-libunwind
 	$(MAKE) -C $(LIBUNWIND_BUILD) -j$(shell nproc)
 
 $(BUILD_DIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 .PHONY: clean
 # Every flavor's build tree goes, not just this pass's: the autotools output below
 # ($(LIBUNWIND_DIR)/config, configure, *.in) is shared by all of them, so leaving one
 # behind would strand a build dir whose Makefile re-triggers the maintainer rules.
 clean:
-	@$(RM) -r $(CPPRT) $(OBJDIR)
-	@$(RM) -r $(addprefix $(LIBUNWIND_BUILD_PREFIX),$(SGX_BUILD_VARIANTS))
-	@$(RM) -r $(LIBUNWIND_DIR)/INSTALL             \
+	$(Q)$(RM) -r $(CPPRT) $(OBJDIR)
+	$(Q)$(RM) -r $(addprefix $(LIBUNWIND_BUILD_PREFIX),$(SGX_BUILD_VARIANTS))
+	$(Q)$(RM) -r $(LIBUNWIND_DIR)/INSTALL             \
               $(LIBUNWIND_DIR)/Makefile.in         \
               $(LIBUNWIND_DIR)/aclocal.m4          \
               $(LIBUNWIND_DIR)/autom4te.cache/     \

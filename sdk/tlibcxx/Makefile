@@ -36,10 +36,10 @@ LIBCXX_NAME = $(BUILD_DIR)/libcxx.a
 all: $(LIBCXX_NAME)
 
 $(OBJDIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 $(BUILD_DIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 $(LIBCXX_NAME): $(OBJS) | $(BUILD_DIR)
 	$(AR) rcs $(LIBCXX_NAME) $^
@@ -49,5 +49,5 @@ $(OBJDIR)/%.o: src/%.cpp | $(OBJDIR)
 
 .PHONY: clean
 clean:
-	@$(RM) $(LIBCXX_NAME)
-	@$(RM) -r $(OBJDIR)
+	$(Q)$(RM) $(LIBCXX_NAME)
+	$(Q)$(RM) -r $(OBJDIR)

@@ -72,7 +72,7 @@ test:
 	+$(MAKE) -C test test
 
 $(BUILD_DIR) $(OBJDIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 $(BUILD_DIR)/sgx_sign: PRIVATE_LDLIBS  := -lpthread -lenclaveparser $(CRYPTO_LIB) -ldl
 $(BUILD_DIR)/sgx_sign: PRIVATE_LDFLAGS := -L$(LINUX_ENCLAVE_RUNTIME_DIR)/urts/parser $(LDFLAGS)

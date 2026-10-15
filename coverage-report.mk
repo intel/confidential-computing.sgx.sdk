@@ -41,14 +41,14 @@ UT_DIRS  = $(foreach d,$(UT_KEPT),$(if $(filter $(d)/%,$(UT_KEPT)),,$(d)))
 
 .PHONY: coverage
 coverage:
-	@command -v $(LCOV)    >/dev/null || { echo "lcov not found; install lcov"; exit 1; }
-	@command -v $(GENHTML) >/dev/null || { echo "genhtml not found; install lcov"; exit 1; }
+	$(Q)command -v $(LCOV)    >/dev/null || { echo "lcov not found; install lcov"; exit 1; }
+	$(Q)command -v $(GENHTML) >/dev/null || { echo "genhtml not found; install lcov"; exit 1; }
 # From scratch: objects built without the flags would silently contribute no
 # counters, and a cmake-driven component caches its flags between runs.
 	$(MAKE) clean
 	$(MAKE) COVERAGE=1 $(COV_GOALS)
 	$(MAKE) COVERAGE=1 test
-	@mkdir -p $(COV_PATH)
+	$(Q)mkdir -p $(COV_PATH)
 # --initial is what puts the sources no test links into the denominator; they
 # would otherwise vanish from the report instead of counting as uncovered.
 	$(LCOV) $(LCOV_RC) $(LCOV_IGN) --capture --initial \
@@ -66,5 +66,5 @@ coverage:
 	$(GENHTML) $(LCOV_RC) $(LCOV_IGN) --branch-coverage --legend --demangle-cpp \
 	    --prefix $(COV_ROOT) --output-directory $(COV_PATH)/html $(COV_FILTERED)
 	@echo
-	@$(LCOV) $(LCOV_RC) $(LCOV_IGN) --summary $(COV_FILTERED)
+	$(Q)$(LCOV) $(LCOV_RC) $(LCOV_IGN) --summary $(COV_FILTERED)
 	@echo "HTML report: $(COV_PATH)/html/index.html"

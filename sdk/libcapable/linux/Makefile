@@ -41,9 +41,9 @@ $(OBJDIR)/%.o: %.cpp | $(OBJDIR)
 	$(CXX) -c $(CXXFLAGS) $(INC) $< -o $@
 
 $(BUILD_DIR) $(OBJDIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 .PHONY: clean
 clean::
-	@$(RM) *.o $(OBJ) $(LIBCAPABLE) $(BUILD_DIR)/$(LIBCAPABLE)
-	@$(RM) $(LIBCAPABLE_STATIC) $(BUILD_DIR)/$(LIBCAPABLE_STATIC)
+	$(Q)$(RM) *.o $(OBJ) $(LIBCAPABLE) $(BUILD_DIR)/$(LIBCAPABLE)
+	$(Q)$(RM) $(LIBCAPABLE_STATIC) $(BUILD_DIR)/$(LIBCAPABLE_STATIC)

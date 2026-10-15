@@ -8,12 +8,15 @@ GTEST_SRC_PATH := src
 GTEST_BUILD_PATH := build
 GTEST_CMAKE_BUILD_PATH := cmake-build
 
+# $(Q), and V=1 also makes the CMake build below verbose.
+include ../../verbose.mk
+
 .PHONY: all pre-build main-build post-build clean
 
 all: post-build
 
 pre-build:
-	@test -f $(GTEST_SRC_PATH)/CMakeLists.txt || { \
+	$(Q)test -f $(GTEST_SRC_PATH)/CMakeLists.txt || { \
 	    echo "GoogleTest sources missing ($(GTEST_SRC_PATH));"; \
 	    echo "run 'git submodule update --init external/gtest/src'."; exit 1; }
 	mkdir -p $(GTEST_BUILD_PATH)
@@ -29,7 +32,7 @@ post-build: main-build
 	cp -r $(GTEST_CMAKE_BUILD_PATH)/lib $(GTEST_BUILD_PATH)
 
 clean:
-	@if [ -f "$(GTEST_CMAKE_BUILD_PATH)"/Makefile ]; then \
+	$(Q)if [ -f "$(GTEST_CMAKE_BUILD_PATH)"/Makefile ]; then \
 	    $(MAKE) clean -C $(GTEST_CMAKE_BUILD_PATH); \
 	fi
 	rm -rf $(GTEST_CMAKE_BUILD_PATH)/

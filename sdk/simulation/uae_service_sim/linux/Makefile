@@ -86,7 +86,7 @@ $(OBJDIR)/%.o: %.cpp | $(OBJDIR)
 	$(CXX) $(CXXFLAGS) $(CPPFLAGS) -c $< -o $@
 
 $(OBJDIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 -lrdrand: $(RDRAND_MAKEFILE)
 	$(MAKE) -C $(RDRAND_LIBDIR)
@@ -94,9 +94,9 @@ $(OBJDIR):
 
 $(RDRAND_MAKEFILE):
 ifeq ($(ARCH), x86)
-	@cd $(RDRAND_LIBDIR);./configure
+	$(Q)cd $(RDRAND_LIBDIR);./configure
 else
-	@cd $(RDRAND_LIBDIR);./configure CFLAGS=-fPIC
+	$(Q)cd $(RDRAND_LIBDIR);./configure CFLAGS=-fPIC
 endif
 
 $(BUILD_DIR)/libsgx_%_deploy.so: ../libsgx_%_deploy.c | $(BUILD_DIR)
@@ -106,18 +106,18 @@ $(BUILD_DIR)/libsgx_uae_service_deploy.so: $(wildcard ../*_deploy.c) | $(BUILD_D
 	$(CC) -I$(COMMON_DIR)/inc $(CET_FLAGS) $(CET_LDFLAGS) $(COMMON_LDFLAGS) -fPIC -shared -Wl,-soname=$(TARGET_NAME:_deploy.so=.so) $^ -o $@
 
 $(BUILD_DIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 .PHONY: clean
 clean:
 	+$(MAKE) -C test clean
-	@$(RM) *.o
-	@$(RM) ../*.o *.orig
-	@$(RM) $(LIBNAME)
-	@$(RM) $(LIBUAE_SERVICE_DEPLOY)
-	@$(RM) -r $(OBJDIR)
+	$(Q)$(RM) *.o
+	$(Q)$(RM) ../*.o *.orig
+	$(Q)$(RM) $(LIBNAME)
+	$(Q)$(RM) $(LIBUAE_SERVICE_DEPLOY)
+	$(Q)$(RM) -r $(OBJDIR)
 ifeq ($(RDRAND_MAKEFILE), $(wildcard $(RDRAND_MAKEFILE)))
-	@$(MAKE) distclean -C $(RDRAND_LIBDIR)
+	$(Q)$(MAKE) distclean -C $(RDRAND_LIBDIR)
 endif
 
 .PHONY: rebuild

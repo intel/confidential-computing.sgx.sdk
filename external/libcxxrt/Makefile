@@ -63,7 +63,7 @@ include ../prepare_submodule.mk
 .DEFAULT_GOAL := all
 
 $(OBJDIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 $(C_OBJS): $(OBJDIR)/%.o: %.c | $(OBJDIR)
 	$(CC) -c  $(CFLAGS)   $(CPPFLAGS) $< -o $@
@@ -79,7 +79,7 @@ ifeq ($(NEED_PATCH),)
 all: check_stale $(CPPRT)
 else
 all: check_stale $(CHECK_SOURCE) $(NEED_PATCH)
-	+@$(MAKE) --no-print-directory $(CPPRT)
+	+$(Q)$(MAKE) --no-print-directory $(CPPRT)
 endif
 
 # Fetch (if needed) and patch the source without building; the top-level `make preparation`
@@ -93,10 +93,10 @@ $(CPPRT): $(OBJS)
 # One-off: the pre-per-variant build compiled in-source and archived here. Paths
 # are literal, never variables, so an overridden build dir cannot widen the delete.
 clean_legacy:
-	@$(RM) libcxxrt_code/src/*.o libcxxrt.a
+	$(Q)$(RM) libcxxrt_code/src/*.o libcxxrt.a
 
 .PHONY: clean
 # Drops every flavor's tree, not just the one this pass built.
 clean: clean_legacy
-	@$(RM) -r $(addprefix build_,$(SGX_BUILD_VARIANTS))
+	$(Q)$(RM) -r $(addprefix build_,$(SGX_BUILD_VARIANTS))
 

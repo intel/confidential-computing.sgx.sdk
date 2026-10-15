@@ -8,12 +8,6 @@
 
 include ../../buildenv.mk
 
-ifndef VERBOSE
-    PCLVERBOSE := @
-else
-    PCLVERBOSE :=
-endif
-
 ifeq ($(ARCH), x86)
     $(error x86 build is not supported, only x64!!)
 endif
@@ -120,81 +114,81 @@ endef
 .PHONY: all
 
 all: | $(BUILD_DIR) 
-	$(PCLVERBOSE)$(MAKE) $(PCL_LIB)
-	$(PCLVERBOSE)$(CP) $(PCL_LIB) $|
+	$(Q)$(MAKE) $(PCL_LIB)
+	$(Q)$(CP) $(PCL_LIB) $|
 # libsgx_pclsim.a is the simulation half. It is listed only in sdk_x64.txt, so the
 # installer takes it from the default pass and the LOAD/CF passes were building it
 # to be thrown away. See COMPONENTS_DEFAULT_ONLY in sdk/Makefile.source.
 ifneq ($(SKIP_MITIGATION_INDEPENDENT),1)
-	$(PCLVERBOSE)$(MAKE) $(PCL_SIM_LIB)
-	$(PCLVERBOSE)$(CP) $(PCL_SIM_LIB) $|
+	$(Q)$(MAKE) $(PCL_SIM_LIB)
+	$(Q)$(CP) $(PCL_SIM_LIB) $|
 endif
 
 $(BUILD_DIR):
-	$(PCLVERBOSE)$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 .PHONY: $(PCL_LIB)
 $(PCL_LIB):$(PCL_CPP_OBJECTS) $(PCL_ASM_OBJECTS) $(PCL_C_OBJECTS)
 	@echo "library build with DEBUG =" $(DEBUG)
-	$(PCLVERBOSE)$(AR) -rc $@ $^
-	$(PCLVERBOSE)$(call assert_nip_only,$@)
+	$(Q)$(AR) -rc $@ $^
+	$(Q)$(call assert_nip_only,$@)
 	@echo "AR   <=  $@"
 
     
 .PHONY: $(PCL_SIM_LIB)
 $(PCL_SIM_LIB):$(PCL_SIM_CPP_OBJECTS) $(PCL_ASM_OBJECTS) $(PCL_SIM_C_OBJECTS)
 	@echo "library build with DEBUG =" $(DEBUG)
-	$(PCLVERBOSE)$(AR) -rc $@ $^
-	$(PCLVERBOSE)$(call assert_nip_only,$@)
+	$(Q)$(AR) -rc $@ $^
+	$(Q)$(call assert_nip_only,$@)
 	@echo "AR   <=  $@"
 
 
 $(OBJDIR)/%.o: %.s
-	$(PCLVERBOSE)mkdir -p $(@D)
-	$(PCLVERBOSE)$(CC) $(PCL_LIB_C_FLAGS) -c $< -o $@ 
-	$(PCLVERBOSE)$(call rename_nip_sections,$@)
+	$(Q)mkdir -p $(@D)
+	$(Q)$(CC) $(PCL_LIB_C_FLAGS) -c $< -o $@ 
+	$(Q)$(call rename_nip_sections,$@)
 	@echo "CC  <=  $<"
 
 $(OBJDIR)/%.o: %.c
-	$(PCLVERBOSE)mkdir -p $(@D)
-	$(PCLVERBOSE)$(CC) $(PCL_LIB_C_FLAGS) -c $< -o $@
-	$(PCLVERBOSE)$(call rename_nip_sections,$@)
+	$(Q)mkdir -p $(@D)
+	$(Q)$(CC) $(PCL_LIB_C_FLAGS) -c $< -o $@
+	$(Q)$(call rename_nip_sections,$@)
 	@echo "CC  <=  $<"
 
 $(OBJDIR)/%.o: %.cpp
-	$(PCLVERBOSE)mkdir -p $(@D)
-	$(PCLVERBOSE)$(CXX) $(PCL_LIB_CPP_FLAGS) -c $< -o $@
-	$(PCLVERBOSE)$(call rename_nip_sections,$@)
+	$(Q)mkdir -p $(@D)
+	$(Q)$(CXX) $(PCL_LIB_CPP_FLAGS) -c $< -o $@
+	$(Q)$(call rename_nip_sections,$@)
 	@echo "CXX  <=  $<"
 
 # Simulation objects
 $(SIM_OBJ_DIR)%.o: %.s
-	$(PCLVERBOSE)mkdir -p $(@D)
-	$(PCLVERBOSE)$(CC) $(PCL_SIM_LIB_C_FLAGS) -c $< -o $@ 
-	$(PCLVERBOSE)$(call rename_nip_sections,$@)
+	$(Q)mkdir -p $(@D)
+	$(Q)$(CC) $(PCL_SIM_LIB_C_FLAGS) -c $< -o $@ 
+	$(Q)$(call rename_nip_sections,$@)
 	@echo "CC  <=  $<"
 
 $(SIM_OBJ_DIR)%.o: %.c
-	$(PCLVERBOSE)mkdir -p $(@D)
-	$(PCLVERBOSE)$(CC) $(PCL_SIM_LIB_C_FLAGS) -c $< -o $@
-	$(PCLVERBOSE)$(call rename_nip_sections,$@)
+	$(Q)mkdir -p $(@D)
+	$(Q)$(CC) $(PCL_SIM_LIB_C_FLAGS) -c $< -o $@
+	$(Q)$(call rename_nip_sections,$@)
 	@echo "CC  <=  $<"
 
 $(SIM_OBJ_DIR)%.o: %.cpp
-	$(PCLVERBOSE)mkdir -p $(@D)
-	$(PCLVERBOSE)$(CXX) $(PCL_SIM_LIB_CPP_FLAGS) -c $< -o $@
-	$(PCLVERBOSE)$(call rename_nip_sections,$@)
+	$(Q)mkdir -p $(@D)
+	$(Q)$(CXX) $(PCL_SIM_LIB_CPP_FLAGS) -c $< -o $@
+	$(Q)$(call rename_nip_sections,$@)
 	@echo "CXX  <=  $<"
 
 .PHONY: clean_legacy
 # One-off: the pre-per-variant build compiled in-source and archived here. Paths
 # are literal, never variables, so an overridden build dir cannot widen the delete.
 clean_legacy:
-	$(PCLVERBOSE)$(RM) -r *.o crypto/*.o unseal/*.o libsgx_pcl.a libsgx_pclsim.a simulation/
+	$(Q)$(RM) -r *.o crypto/*.o unseal/*.o libsgx_pcl.a libsgx_pclsim.a simulation/
 
 .PHONY: clean
 clean: clean_legacy
-	$(PCLVERBOSE)$(RM) -rf $(OBJDIR) $(BUILD_DIR)/libsgx_pcl.a $(BUILD_DIR)/libsgx_pclsim.a
+	$(Q)$(RM) -rf $(OBJDIR) $(BUILD_DIR)/libsgx_pcl.a $(BUILD_DIR)/libsgx_pclsim.a
 
 .PHONY: rebuild
 rebuild:

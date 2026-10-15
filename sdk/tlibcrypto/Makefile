@@ -73,10 +73,10 @@ LIB_NAME := $(addprefix $(BUILD_DIR)/, $(notdir $(LIB_NAME)))
 TARGET := $(BUILD_DIR)/libsgx_tcrypto.a
 
 $(OBJDIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 $(BUILD_DIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 $(TARGET): $(OBJ) $(SHARED_OBJ) $(C_OBJS) | $(BUILD_DIR)
 	$(CP) $(IPP_LIBS_DIR)/libippcp.a $(LIB_NAME)
@@ -100,7 +100,7 @@ $(OBJDIR)/%.o: %.cpp Makefile | $(OBJDIR)
 	$(CXX) -c $(CXXFLAGS) $(CPPFLAGS) $< -o $@
 
 $(OBJDIR)/%.o: %.c | $(OBJDIR)
-	@$(MKDIR) $(dir $@)
+	$(Q)$(MKDIR) $(dir $@)
 	$(CC) -c $(CFLAGS) $(CPPFLAGS) $< -o $@
 
 .PHONY: all
@@ -108,7 +108,7 @@ all: $(TARGET) $(DISP_LIB_NAME)
 
 .PHONY: clean
 clean:
-	@$(RM) -r $(OBJDIR) $(TARGET) $(LIB_NAME) $(DISP_LIB_NAME)
+	$(Q)$(RM) -r $(OBJDIR) $(TARGET) $(LIB_NAME) $(DISP_LIB_NAME)
 
 .PHONY: rebuild
 rebuild:

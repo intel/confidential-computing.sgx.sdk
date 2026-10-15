@@ -32,10 +32,10 @@ ENCLAVE_CXXFLAGS += $(SGX_COMMON_CXXFLAGS) $(COMMON_FLAGS) -fPIC
 all: $(BUILD_DIR)/$(TVL_NAME)
 
 $(BUILD_DIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 $(OBJDIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 $(OBJDIR)/%.o: %.cpp | $(OBJDIR)
 	$(CXX) $(ENCLAVE_CXXFLAGS) $(TVL_INC) -c $< -o $@
@@ -49,5 +49,5 @@ $(BUILD_DIR)/$(TVL_NAME): $(TVL_OBJS_FULL) | $(BUILD_DIR)
 
 clean:
 	@echo "Cleaning objects"
-	@rm -rf $(OBJDIR)
-	@rm -f $(BUILD_DIR)/$(TVL_NAME)
+	$(Q)rm -rf $(OBJDIR)
+	$(Q)rm -f $(BUILD_DIR)/$(TVL_NAME)

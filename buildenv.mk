@@ -379,6 +379,10 @@ CFLAGS         += $(COVERAGE_CFLAGS)
 CXXFLAGS       += $(COVERAGE_CXXFLAGS)
 COMMON_LDFLAGS += $(COVERAGE_LDFLAGS)
 
+# V=1 (or VERBOSE=1) shows every command line; defines $(Q). Optional for the
+# same reason as coverage.mk. Keep includes below CUR_DIR: it reads MAKEFILE_LIST.
+-include $(ROOT_DIR)/verbose.mk
+
 # Force the CET property at link time on the untrusted binaries. -fcf-protection
 # only marks our own objects; the linker's psABI AND-merge still drops IBT/SHSTK
 # from the final note whenever *any* input lacks the property - e.g. an

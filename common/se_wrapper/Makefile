@@ -69,12 +69,12 @@ $(OBJDIR)/%.o: $(COMMON_DIR)/src/%.c | $(OBJDIR)
 	$(CC) -c $(CFLAGS) $(CPPFLAGS) $< -o $@
 
 $(BUILD_DIR) $(OBJDIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 .PHONY: clean
 clean:
 	+$(MAKE) -C test clean
-	@$(RM) $(LIBWRAPPER) *.o $(OBJS) libwrapper.a
+	$(Q)$(RM) $(LIBWRAPPER) *.o $(OBJS) libwrapper.a
 
 # Last, not first: its `coverage` target would otherwise become the default
 # goal ahead of `all`.

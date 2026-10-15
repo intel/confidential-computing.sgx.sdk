@@ -52,34 +52,34 @@ include ../prepare_submodule.mk
 .PHONY: all preparation
 # Build the enclave archive, then copy it into $(BUILD_DIR) where the SDK collects it for packaging.
 all: check_stale $(CHECK_SOURCE) $(NEED_PATCH) $(LIBOMP) | $(BUILD_DIR)
-	@$(CP) $(LIBOMP) $(BUILD_DIR)/libsgx_omp.a
+	$(Q)$(CP) $(LIBOMP) $(BUILD_DIR)/libsgx_omp.a
 
 # Fetch (if needed) and patch the source without building. Honors OFFLINE_BUILD.
 preparation: check_stale apply_patch
 
 $(BUILD_DIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 # $(NEED_PATCH) forces fetch/patch before configure (it is empty once the source is stamped).
 # Configure out-of-source, build, then install the archive into $(SGX_OMP_DIR).
 $(LIBOMP): $(NEED_PATCH)
 	@echo "GEN  =>  $(LIBOMP)"
-	@cmake -S $(abspath $(OMP_DIR)/final) -B $(SGX_OMP_BUILD) $(SGX_OMP_CONFIG) -DCMAKE_INSTALL_PREFIX=$(abspath $(SGX_OMP_DIR))
-	@$(MAKE) -C $(SGX_OMP_BUILD)
-	@$(MAKE) -C $(SGX_OMP_BUILD) install
+	$(Q)cmake -S $(abspath $(OMP_DIR)/final) -B $(SGX_OMP_BUILD) $(SGX_OMP_CONFIG) -DCMAKE_INSTALL_PREFIX=$(abspath $(SGX_OMP_DIR))
+	$(Q)$(MAKE) -C $(SGX_OMP_BUILD)
+	$(Q)$(MAKE) -C $(SGX_OMP_BUILD) install
 
 .PHONY: clean_legacy
 # One-off: before the per-variant split these trees sat directly under build/.
 # Paths are literal, never variables, so an overridden build dir cannot widen the delete.
 clean_legacy:
-	@$(RM) -rf build/trusted build/cmake-trusted
+	$(Q)$(RM) -rf build/trusted build/cmake-trusted
 
 # Drops every flavor's tree, not just the one this pass configured. Names the
 # variants instead of removing $(OMP_ROOT); the root goes only once it is empty.
 .PHONY: clean
 clean: clean_legacy
 	$(RM) -rf $(addprefix $(OMP_ROOT)/,$(SGX_BUILD_VARIANTS)) $(BUILD_DIR)/libsgx_omp.a
-	@rmdir --ignore-fail-on-non-empty $(OMP_ROOT) 2>/dev/null || true
+	$(Q)rmdir --ignore-fail-on-non-empty $(OMP_ROOT) 2>/dev/null || true
 
 .PHONY: rebuild
 rebuild:

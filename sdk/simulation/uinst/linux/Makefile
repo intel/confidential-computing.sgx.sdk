@@ -60,8 +60,8 @@ $(OBJDIR)/%.o: %.c | $(OBJDIR)
 	$(CC) $(CFLAGS) $(CPPFLAGS) -c $< -o $@
 
 $(OBJDIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 .PHONY: clean
 clean:
-	@$(RM) *.o *~ $(OBJECT)
+	$(Q)$(RM) *.o *~ $(OBJECT)

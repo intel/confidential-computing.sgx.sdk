@@ -73,7 +73,7 @@ include ../prepare_submodule.mk
 .PHONY: all preparation cbor_trusted cbor_untrusted
 
 all: check_stale $(CHECK_SOURCE) $(NEED_PATCH) cbor_trusted cbor_untrusted
-	@if test -f $(RAW_LIBCBOR) && test -f $(SGX_LIBCBOR); then \
+	$(Q)if test -f $(RAW_LIBCBOR) && test -f $(SGX_LIBCBOR); then \
 		echo "cbor build complete"; \
 	else \
 		echo "ERROR: cbor build finished but expected archives are missing:"; \
@@ -108,7 +108,7 @@ cbor_install_incomplete = $(if $(call cbor_manifest,$(1)),$(filter-out $(wildcar
 # Locked: ttls and utls reach here from separate sub-makes. Re-stamping under the lock
 # keeps the stamp true to this build when differently-flagged runs race. touch: install
 # keeps cmake's whole-second mtime, which can trail an input edited in that second.
-cbor_build = @$(PREP_LOCK_PREAMBLE); \
+cbor_build = $(Q)$(PREP_LOCK_PREAMBLE); \
 	cmake -S $(abspath $(CBOR_SRC)) -B $(1) $(2) -DCMAKE_INSTALL_PREFIX=$(abspath $(3)) && \
 	$(MAKE) -C $(1) && $(MAKE) -C $(1) install && \
 	{ $(call cbor_write_stamp,$(call cbor_stamp,$(1)),$(2),$(4)); } && touch $@
@@ -117,10 +117,10 @@ cbor_build = @$(PREP_LOCK_PREAMBLE); \
 cbor_force:
 
 $(call cbor_stamp,$(CBOR_BUILD)): $(NEED_PATCH) cbor_force
-	@mkdir -p $(@D); $(call cbor_write_stamp,$@,$(CBOR_CONFIG),$(CBOR_INPUTS_FIND))
+	$(Q)mkdir -p $(@D); $(call cbor_write_stamp,$@,$(CBOR_CONFIG),$(CBOR_INPUTS_FIND))
 
 $(call cbor_stamp,$(SGX_CBOR_BUILD)): $(NEED_PATCH) cbor_force
-	@mkdir -p $(@D); $(call cbor_write_stamp,$@,$(SGX_CBOR_CONFIG),$(SGX_CBOR_INPUTS_FIND))
+	$(Q)mkdir -p $(@D); $(call cbor_write_stamp,$@,$(SGX_CBOR_CONFIG),$(SGX_CBOR_INPUTS_FIND))
 
 # Real file targets, so callers need no existence check. $(NEED_PATCH) (empty once
 # stamped) orders fetch/patch before either domain configures under `make -j`.
@@ -142,24 +142,24 @@ cbor_trusted: $(SGX_LIBCBOR)
 # One-off: before the per-variant split these trees sat directly under build/.
 # Paths are literal, never variables, so an overridden build dir cannot widen the delete.
 clean_legacy:
-	@rm -fr build/untrusted build/trusted build/cmake-untrusted build/cmake-trusted
+	$(Q)rm -fr build/untrusted build/trusted build/cmake-untrusted build/cmake-trusted
 
 # Drops every flavor's tree, not just the one this pass configured. Names the
 # variants instead of removing $(CBOR_ROOT); the root goes only once it is empty.
 .PHONY: clean
 clean: clean_legacy
 	rm -fr $(addprefix $(CBOR_ROOT)/,$(SGX_BUILD_VARIANTS))
-	@rmdir --ignore-fail-on-non-empty $(CBOR_ROOT) 2>/dev/null || true
+	$(Q)rmdir --ignore-fail-on-non-empty $(CBOR_ROOT) 2>/dev/null || true
 
 # distclean = clean + revert source to pristine (discard patch + stamp, back to the pinned
 # commit). Destructive like PREPARATION_FORCE_PATCH: resets the tree, losing local edits.
 .PHONY: distclean
 distclean: clean
 	@echo "distclean: reverting $(CBOR_SRC) to pristine and removing the patch stamp."
-	@if git -C $(CBOR_SRC) rev-parse --is-inside-work-tree >/dev/null 2>&1; then \
+	$(Q)if git -C $(CBOR_SRC) rev-parse --is-inside-work-tree >/dev/null 2>&1; then \
 		git -C $(CBOR_SRC) checkout -f -- .; \
 	fi
-	@rm -f $(SGX_CBOR_STAMP)
+	$(Q)rm -f $(SGX_CBOR_STAMP)
 
 .PHONY: rebuild
 rebuild:

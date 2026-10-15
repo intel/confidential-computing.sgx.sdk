@@ -29,8 +29,8 @@ $(OBJDIR)/%.o: %.cpp | $(OBJDIR)
 	$(CXX) -c $(CXXFLAGS) $(CPPFLAGS) $< -o $@
 
 $(OBJDIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 .PHONY: clean
 clean:
-	@$(RM) *.o $(OBJDIR)/driver_api.o
+	$(Q)$(RM) *.o $(OBJDIR)/driver_api.o

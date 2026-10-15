@@ -57,7 +57,7 @@ C_OBJS  := $(sort $(C_OBJS))
 LIBSAMPLECRYPTO := libsample_libcrypto.so
 
 $(BUILD_DIR) $(OBJDIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 .PHONY: all
 all: $(BUILD_DIR)/$(LIBSAMPLECRYPTO)
@@ -73,7 +73,7 @@ $(OBJS): $(OBJDIR)/%.o: %.cpp | $(OBJDIR)
 
 .PHONY: clean
 clean:
-	@$(RM) $(OBJS) $(C_OBJS) $(LIBSAMPLECRYPTO) $(BUILD_DIR)/$(LIBSAMPLECRYPTO)
+	$(Q)$(RM) $(OBJS) $(C_OBJS) $(LIBSAMPLECRYPTO) $(BUILD_DIR)/$(LIBSAMPLECRYPTO)
 
 .PHONY: rebuild
 rebuild:

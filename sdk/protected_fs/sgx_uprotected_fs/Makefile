@@ -63,13 +63,13 @@ $(OBJDIR)/%.o: %.cpp sgx_tprotected_fs_u.h | $(OBJDIR)
 	$(CXX) $(CXXFLAGS) $(INCLUDE)  -c $< -o $@
 
 $(BUILD_DIR) $(OBJDIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 .PHONY: clean
 clean:
-	@$(RM) $(OBJ)
-	@$(RM) $(LIBNAME) $(BUILD_DIR)/$(LIBNAME)
-	@$(RM) sgx_tprotected_fs_u.*
+	$(Q)$(RM) $(OBJ)
+	$(Q)$(RM) $(LIBNAME) $(BUILD_DIR)/$(LIBNAME)
+	$(Q)$(RM) sgx_tprotected_fs_u.*
 	$(MAKE) -C $(EDGER8R_DIR) clean
 
 .PHONY: rebuild

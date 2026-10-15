@@ -40,16 +40,16 @@ CPPFLAGS += -I$(COMMON_DIR)/inc          \
 all: test_bit_array test_ema test_public test_emm
 
 test_bit_array: test_bit_array.c ../bit_array.c
-	@$(CC) $(CPPFLAGS) $^ -o $@
+	$(Q)$(CC) $(CPPFLAGS) $^ -o $@
 
 test_ema: test_ema.c stub.c ../ema.c ../bit_array.c
-	@$(CC) $(CPPFLAGS) $^ -o $@
+	$(Q)$(CC) $(CPPFLAGS) $^ -o $@
 
 test_public: test_public.c stub.c ../sgx_mm.c ../ema.c ../bit_array.c
-	@$(CC) $(CPPFLAGS) $^ -o $@
+	$(Q)$(CC) $(CPPFLAGS) $^ -o $@
 
 test_emm: test_emm.c stub.c ../emm_private.c ../sgx_mm.c ../ema.c ../bit_array.c
-	@$(CC) $(CPPFLAGS) $^ -o $@
+	$(Q)$(CC) $(CPPFLAGS) $^ -o $@
 
 clean:
-	@$(RM) test_bit_array test_ema test_public test_emm
+	$(Q)$(RM) test_bit_array test_ema test_public test_emm

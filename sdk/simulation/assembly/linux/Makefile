@@ -44,8 +44,8 @@ $(OBJDIR)/%.o: %.S | $(OBJDIR)
 	$(CC) $(ASFLAGS) $(CPPFLAGS) -c $< -o $@
 
 $(OBJDIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 .PHONY: clean
 clean:
-	@$(RM) *.o $(OBJS)
+	$(Q)$(RM) *.o $(OBJS)

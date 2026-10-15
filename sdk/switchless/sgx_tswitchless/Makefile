@@ -61,10 +61,10 @@ GREEN :=\033[1;32m
 NC :=\033[0m
 
 $(OBJDIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 $(BUILD_DIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 .PHONY: all build_src clean
 all: build_src
@@ -72,11 +72,11 @@ all: build_src
 build_src: $(OUT_LIB)
 
 $(OUT_LIB): $(ALL_OBJS) | $(BUILD_DIR)
-	@$(AR) rcs $@ $^
+	$(Q)$(AR) rcs $@ $^
 	@echo "$(GREEN)LINK => $@$(NC)"
 
 $(OBJDIR)/%.o: %.c sgx_tswitchless_t.h | $(OBJDIR)
-	@$(CXX) $(SL_CXXFLAGS) -c $< -o $@
+	$(Q)$(CXX) $(SL_CXXFLAGS) -c $< -o $@
 	@echo "$(CXX) <= $@"
 
 
@@ -88,7 +88,7 @@ $(EDGER8R):
 
 
 clean:
-	@$(RM) $(OUT_LIB) sgx_tswitchless_t.h
-	@$(RM) -r $(OBJDIR)
+	$(Q)$(RM) $(OUT_LIB) sgx_tswitchless_t.h
+	$(Q)$(RM) -r $(OBJDIR)
 
 

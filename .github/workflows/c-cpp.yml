@@ -56,6 +56,27 @@ env:
   CCACHE_KEY: ""
 
 jobs:
+  # Cheap static check, independent of the build: every command a makefile silences
+  # must stay visible under `make V=1` (bare `@` only on message lines; see verbose.mk).
+  make-verbosity:
+    name: "Makefile V=1 lint"
+    # Internal runner like the other jobs: GitHub-hosted ones cannot check this repo out.
+    runs-on: ${{ vars.RUNNER_CI_BUILD || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0  # v7.0.0
+        with:
+          submodules: false
+      - name: Check that make V=1 shows every command
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v python3 >/dev/null || { sudo apt-get update && sudo apt-get install -y --no-install-recommends python3; }
+          python3 build_infrastructure/build-scripts/check-make-verbosity.py --self-test
+          python3 build_infrastructure/build-scripts/check-make-verbosity.py
+
   build:
     name: "SGX SDK build (${{ matrix.os-name }})"
     runs-on: ${{ vars.RUNNER_CI_BUILD_XL || 'ubuntu-latest' }}

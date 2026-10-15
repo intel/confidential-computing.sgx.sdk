@@ -70,9 +70,9 @@ $(WRAPPER_LIB):
 	$(MAKE) -C $(WRAPPER_LIB_DIR)
 
 $(BUILD_DIR) $(OBJDIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 .PHONY: clean
 clean:
 	$(MAKE) -C $(WRAPPER_LIB_DIR) clean
-	@$(RM) $(TARGET) $(BUILD_DIR)/$(TARGET) $(OBJS)
+	$(Q)$(RM) $(TARGET) $(BUILD_DIR)/$(TARGET) $(OBJS)

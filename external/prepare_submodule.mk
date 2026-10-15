@@ -42,6 +42,9 @@
 # Captured before anything else can append to MAKEFILE_LIST.
 PREP_MK := $(abspath $(lastword $(MAKEFILE_LIST)))
 
+# $(Q). Included directly: the per-instance sub-makes run this file without buildenv.mk.
+include $(dir $(PREP_MK))../verbose.mk
+
 # OFFLINE_BUILD=1 forbids network fetch; local patch steps still run.
 OFFLINE_BUILD ?= 0
 # PREPARATION_FORCE_PATCH=1: reset $(PREP_SRC) and re-apply (the only path that discards work).
@@ -61,7 +64,7 @@ prep_instance_args = PREP_INSTANCES= OFFLINE_BUILD=$(OFFLINE_BUILD) PREPARATION_
 
 define prep_instance_rule
 $(1)_$(2):
-	+@$$(MAKE) --no-print-directory -f $$(PREP_MK) $(1) $$(call prep_instance_args,$(2))
+	+$$(Q)$$(MAKE) --no-print-directory -f $$(PREP_MK) $(1) $$(call prep_instance_args,$(2))
 endef
 
 # Keep the includer's default goal: the rules below would otherwise become it when included
@@ -174,7 +177,7 @@ PREP_WRITE_STAMP = \
 # Fetch when absent: submodule update -f in a git work tree, else clone PREP_CLONE_URL if set,
 # else hard-fail. Drift of a present tree is left to check_stale.
 prepare_code:
-	@$(PREP_OFFLINE_GUARD); \
+	$(Q)$(PREP_OFFLINE_GUARD); \
 	$(PREP_LOCK_PREAMBLE); \
 	if [ -f $(PREP_PROBE) ]; then \
 		echo "$(PREP_SRC) already present (a parallel build fetched it); skipping fetch."; exit 0; \
@@ -194,7 +197,7 @@ prepare_code:
 # one to overlook -- a stamp written with no rev keeps passing once git becomes readable
 # again, so it is never rewritten with a real one and the degraded compare latches silently.
 check_stale:
-	@if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then \
+	$(Q)if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then \
 		case "$$(git submodule status -- $(PREP_SRC) 2>/dev/null)" in \
 			'+'*) echo "WARNING: $(PREP_SRC) is not at the pinned commit (superproject gitlink); run 'git submodule update --init -- $(PREP_SUBMODULE_PATH)' to sync, or commit the new pin." ;; \
 		esac; \
@@ -220,7 +223,7 @@ check_stale:
 #   otherwise              -> refuse (local changes, stale patch, or git answering about an
 #                             enclosing repo, where it skips every path and still exits 0)
 apply_patch: $(CHECK_SOURCE)
-	@$(PREP_LOCK_PREAMBLE); \
+	$(Q)$(PREP_LOCK_PREAMBLE); \
 	patch_hash="$$(sha256sum $(PREP_PATCH) | cut -d' ' -f1)"; \
 	src_rev="$$([ -e $(PREP_SRC)/.git ] && git -C $(PREP_SRC) rev-parse --verify -q HEAD 2>/dev/null || echo unknown)"; \
 	patch_id="$(PREP_PATCH) $$patch_hash $$src_rev"; \

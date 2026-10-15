@@ -59,16 +59,16 @@ $(addprefix $(OBJDIR)/, $(OBJ2)): $(OBJDIR)/%.o: %.c | $(OBJDIR)
 	$(CC) -c $(CFLAGS) $(CPPFLAGS) $< -o $@
 
 $(GDB_OUT_DIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 $(BUILD_DIR) $(OBJDIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 .PHONY: clean
 clean:
 	+$(MAKE) -C test clean
-	@$(RM) $(TARGET) $(OBJS) $(BUILD_DIR)/$(TARGET)
-	@$(RM) -r $(GDB_OUT_DIR)
+	$(Q)$(RM) $(TARGET) $(OBJS) $(BUILD_DIR)/$(TARGET)
+	$(Q)$(RM) -r $(GDB_OUT_DIR)
 
 # Last, not first: its `coverage` target would otherwise become the default
 # goal ahead of `all`.

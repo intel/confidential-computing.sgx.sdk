@@ -63,14 +63,14 @@ $(OBJDIR)/%.o: %.S | $(OBJDIR)
 	$(CC)  $(ASFLAGS)  $(CPPFLAGS) -c $< -o $@
 
 $(OBJDIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 $(BUILD_DIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 .PHONY: clean
 clean:
-	@$(RM) -r $(OBJDIR) $(LIBLONGJMP_NAME)
+	$(Q)$(RM) -r $(OBJDIR) $(LIBLONGJMP_NAME)
 
 
 .PHONY: rebuild

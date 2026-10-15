@@ -94,8 +94,8 @@ all: build_ipp
 # through to a raw compiler/assembler diagnostic.
 ifeq ($(NEEDS_MITIGATION_CHECK), 1)
 check_mitigation_toolchain:
-	@../../build_infrastructure/build-scripts/check-lvi-mitigation-toolchain.sh $(CC)
-	@../../build_infrastructure/build-scripts/check-lvi-mitigation-toolchain.sh $(CXX)
+	$(Q)../../build_infrastructure/build-scripts/check-lvi-mitigation-toolchain.sh $(CC)
+	$(Q)../../build_infrastructure/build-scripts/check-lvi-mitigation-toolchain.sh $(CXX)
 else
 check_mitigation_toolchain: ;
 endif

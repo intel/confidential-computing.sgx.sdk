@@ -66,6 +66,10 @@ make sdk_install_pkg    # produce the self-extracting installer (.bin)
   Intel IPP crypto is the only `sgx_tcrypto` backend — the OpenSSL‑based SGXSSL
   flavor (`USE_OPT_LIBS=0`) was removed in 2.31. See the build instructions for
   details.
+- `make <target> V=1` prints every command the build runs, which packagers rely
+  on to diagnose failures. Changes to makefiles must keep it that way: see the
+  "Build verbosity" rules in `.github/instructions/build.instructions.md`, and the
+  `code-review` skill for what to flag in review.
 - Samples build against an installed SDK after `source <sdk>/environment`; a
   sample's `make && make run` is the quickest end‑to‑end smoke test. `SGX_MODE=SIM`
   exercises the flow without SGX hardware — hardware‑only paths can't be covered in

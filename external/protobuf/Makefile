@@ -94,7 +94,7 @@ all: $(LIBPB) $(BUILD_DIR)
 endif
 
 $(BUILD_DIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 # Fetch (if needed) and patch both sources without building; the top-level `make preparation`
 # calls this, like external/openmp and external/cbor. Honors OFFLINE_BUILD.
@@ -121,7 +121,7 @@ endif
 # One-off: before the per-variant split protobuf built into these in-source trees.
 # Paths are literal, never variables, so an overridden build dir cannot widen the delete.
 clean_legacy:
-	@$(RM) -rf protobuf_code/final_tlibPB/build protobuf_code/final_protocPB/build
+	$(Q)$(RM) -rf protobuf_code/final_tlibPB/build protobuf_code/final_protocPB/build
 
 .PHONY: clean
 # Drops every flavor's tree at once -- it's all under $(PB_ROOT).

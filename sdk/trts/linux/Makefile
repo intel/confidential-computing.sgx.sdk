@@ -116,7 +116,7 @@ $(LIBTRTS): $(OBJS) $(LIBSGX_MM) | $(BUILD_DIR)
 	$(MKDIR) $(BUILD_DIR)/.libsgx_mm
 	$(RM) $(BUILD_DIR)/.libsgx_mm/* && cd $(BUILD_DIR)/.libsgx_mm && $(AR) x $(LIBSGX_MM)
 	$(AR) rsD $@ $(BUILD_DIR)/.libsgx_mm/*.o
-	@$(RM) -rf $(BUILD_DIR)/.libsgx_mm
+	$(Q)$(RM) -rf $(BUILD_DIR)/.libsgx_mm
 
 $(LIBOSSLFIPS): $(OSSL_FIPS_OBJ) | $(BUILD_DIR)
 	$(AR) rsD $@ $(OSSL_FIPS_OBJ)
@@ -134,15 +134,15 @@ $(OBJDIR)/%.o: %.S | $(OBJDIR)
 	$(CC) $(CFLAGS) $(TCFLAGS) -c $< -o $@
 
 $(OBJDIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 $(BUILD_DIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 .PHONY: clean
 clean:
-	@$(RM) -r $(OBJDIR) $(LIBTRTS) $(LIBOSSLFIPS)
-	@$(MAKE) -C $(LIBSGX_MM_PATH) clean
+	$(Q)$(RM) -r $(OBJDIR) $(LIBTRTS) $(LIBOSSLFIPS)
+	$(Q)$(MAKE) -C $(LIBSGX_MM_PATH) clean
 
 .PHONY: rebuild
 rebuild:

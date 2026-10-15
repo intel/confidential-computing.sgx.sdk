@@ -66,7 +66,7 @@ $(addprefix $(OBJDIR)/, $(OBJS3)): $(OBJDIR)/%.o: %.c | $(OBJDIR)
 		-fPIC $(CPPFLAGS) -c $< -o $@
 
 $(OBJDIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 .PHONY: elf_parser
 elf_parser: $(OBJS)
@@ -74,5 +74,5 @@ elf_parser: $(OBJS)
 
 .PHONY: clean
 clean:
-	@$(RM) -r $(OBJDIR) *.bak *~
+	$(Q)$(RM) -r $(OBJDIR) *.bak *~
 	$(MAKE) -C linux clean OBJDIR=$(OBJDIR)

@@ -64,14 +64,14 @@ $(OBJDIR)/%.o: %.cpp | $(OBJDIR)
 	$(CXX) $(CXXFLAGS) $(INCLUDE)  -c $< -o $@
 
 $(OBJDIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 $(BUILD_DIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 .PHONY: clean
 clean:
-	@$(RM) -r $(OBJDIR) $(LIBNAME)
+	$(Q)$(RM) -r $(OBJDIR) $(LIBNAME)
 
 .PHONY: rebuild
 rebuild:

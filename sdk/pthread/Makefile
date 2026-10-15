@@ -52,15 +52,15 @@ $(OBJDIR)/%.o: %.cpp | $(OBJDIR)
 	$(CXX) -c $(CXXFLAGS) $(CPPFLAGS) $< -o $@
 
 $(OBJDIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 $(BUILD_DIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 .PHONY: clean
 clean:
-	@$(RM) -r $(OBJDIR) $(LIBPTHREAD)
-	@$(RM) sgx_pthread_t.*
+	$(Q)$(RM) -r $(OBJDIR) $(LIBPTHREAD)
+	$(Q)$(RM) sgx_pthread_t.*
 	$(MAKE) -C $(EDGER8R_DIR) clean
 
 .PHONY: rebuild

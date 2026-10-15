@@ -69,7 +69,7 @@ endif
 # ipp-crypto prep (patch in place) is self-contained in its own Makefile; built only by 'make ipp'.
 # Offline with prebuilt IPP its source is optional (only 'make ipp' needs it).
 # Shell conditionals, not ifeq, keep the USE_PREBUILT_IPP probe deferred.
-	@if [ "$(OFFLINE_BUILD)-$(USE_PREBUILT_IPP)" = 1-yes ] && [ ! -f $(IPP_SRC_PROBE) ]; then \
+	$(Q)if [ "$(OFFLINE_BUILD)-$(USE_PREBUILT_IPP)" = 1-yes ] && [ ! -f $(IPP_SRC_PROBE) ]; then \
 		echo "NOTE: $(dir $(IPP_SRC_PROBE)) is absent; skipped, as prebuilt IPP Crypto is in use (only 'make ipp' needs it)."; \
 	else \
 		echo "$(MAKE) -C external/ippcp_internal preparation"; \
@@ -77,7 +77,7 @@ endif
 	fi
 # libcxxrt prep (patch libcxxrt_code in place) is self-contained in its own Makefile.
 	$(MAKE) -C external/libcxxrt preparation
-	@if [ "$(USE_PREBUILT_IPP)" = yes ]; then \
+	$(Q)if [ "$(USE_PREBUILT_IPP)" = yes ]; then \
 		echo ./build_infrastructure/download_prebuilt.sh; \
 		./build_infrastructure/download_prebuilt.sh || exit 1; \
 		echo "Preparation finished. NOTE: IPP Crypto libraries are in place in $(IPP_LIB_DIR)."; \
@@ -94,14 +94,14 @@ dcap_prebuilts:
 # external/sgx-emm/create_symlink.sh, which used to link them into common/inc and
 # common/inc/internal, was removed; drop any such links an earlier preparation left.
 clean_legacy_emm_links:
-	@find common/inc -maxdepth 2 -type l -lname '*sgx-emm/emm_src/include/*' -delete
+	$(Q)find common/inc -maxdepth 2 -type l -lname '*sgx-emm/emm_src/include/*' -delete
 
 sdk_no_mitigation:
 	$(MAKE) -C sdk/
 
 check_mitigation_toolchain:
-	@./build_infrastructure/build-scripts/check-lvi-mitigation-toolchain.sh $(CC)
-	@./build_infrastructure/build-scripts/check-lvi-mitigation-toolchain.sh $(CXX)
+	$(Q)./build_infrastructure/build-scripts/check-lvi-mitigation-toolchain.sh $(CC)
+	$(Q)./build_infrastructure/build-scripts/check-lvi-mitigation-toolchain.sh $(CXX)
 
 sdk: check_mitigation_toolchain
 	$(MAKE) -C sdk/ MODE=$(MODE) MITIGATION-CVE-2020-0551=LOAD SKIP_MITIGATION_INDEPENDENT=1
@@ -119,7 +119,7 @@ sdk: check_mitigation_toolchain
 # them to be thrown away. See COMPONENTS_DEFAULT_ONLY in sdk/Makefile.source.
 
 servtd_attest:
-	@test -f $(SGX_EMM_INC_DIR)/sgx_mm.h \
+	$(Q)test -f $(SGX_EMM_INC_DIR)/sgx_mm.h \
 		&& test -f external/libcxxrt/libcxxrt_code/src/sgx_disable_print.h || \
 		{ echo "Error: Please run 'make servtd_attest_preparation' first"; exit 1; }
 	$(MAKE) -C sdk/ servtd_attest SERVTD_ATTEST=1
@@ -142,7 +142,7 @@ endif
 ipp: ipp-load ipp-cf ipp-default
 
 ipp-prep: check_mitigation_toolchain
-	@command -v nasm >/dev/null 2>&1 || (echo "nasm not found, please install nasm" && exit 1)
+	$(Q)command -v nasm >/dev/null 2>&1 || (echo "nasm not found, please install nasm" && exit 1)
 	$(MAKE) -C external/ippcp_internal/ ensure_patched
 
 # Order-only: the submodule fetch/patch must complete before any flavour starts,
@@ -225,11 +225,11 @@ deb_local_repo rpm_local_repo:
 	@exit 1
 
 clean:
-	@$(MAKE) -C sdk/                               clean
-	@$(MAKE) -C enclave_runtime/                   clean
-	@$(RM)   -r $(ROOT_DIR)/build
-	@$(RM)   -r $(PKG_OUT_ROOT_DIR)/bin/install-sgx-*.bin*.withLicense
-	@$(RM)   -r $(PKG_OUT_ROOT_DIR)/bin/sgx_linux*.bin
+	$(Q)$(MAKE) -C sdk/                               clean
+	$(Q)$(MAKE) -C enclave_runtime/                   clean
+	$(Q)$(RM)   -r $(ROOT_DIR)/build
+	$(Q)$(RM)   -r $(PKG_OUT_ROOT_DIR)/bin/install-sgx-*.bin*.withLicense
+	$(Q)$(RM)   -r $(PKG_OUT_ROOT_DIR)/bin/sgx_linux*.bin
 	PKG_OUT_ROOT_DIR="$(PKG_OUT_ROOT_DIR)" ./build_infrastructure/linux/installer/deb/libsgx-enclave-common/clean.sh
 	PKG_OUT_ROOT_DIR="$(PKG_OUT_ROOT_DIR)" ./build_infrastructure/linux/installer/deb/libsgx-urts/clean.sh
 	PKG_OUT_ROOT_DIR="$(PKG_OUT_ROOT_DIR)" ./build_infrastructure/linux/installer/deb/libsgx-headers/clean.sh
@@ -252,7 +252,7 @@ _release_deps: | preparation
 
 .PHONY: release
 release: preparation _release_deps
-	@set -eu; \
+	$(Q)set -eu; \
 	if [ -t 1 ]; then C_OK='\033[1;32m'; C_RST='\033[0m'; else C_OK=''; C_RST=''; fi; \
 	ext='$(RELEASE_PKG_FORMAT)'; \
 	if [ "$$ext" = "deb" ]; then sep='_'; dev='dev'; else sep='-'; dev='devel'; fi; \
@@ -306,10 +306,10 @@ COV_GOALS := ut-components
 .PHONY: test
 test:
 # Discovery reads the git index, so a tree without one would pass silently.
-	@test -n "$(UT_DIRS)" || { echo "no directory declares a 'test' target"; exit 1; }
+	$(Q)test -n "$(UT_DIRS)" || { echo "no directory declares a 'test' target"; exit 1; }
 # Every component runs even after one fails, so a single regression does not
 # hide the results of the rest; the target still fails if any of them did.
-	@failed=; for d in $(UT_DIRS); do echo "=== test: $$d"; \
+	$(Q)failed=; for d in $(UT_DIRS); do echo "=== test: $$d"; \
 	    $(MAKE) -C $$d test || failed="$$failed $$d"; done; \
 	test -z "$$failed" || { echo "unit tests failed in:$$failed"; exit 1; }
 
@@ -317,10 +317,10 @@ test:
 # reaches have to reach the report as uncovered.
 .PHONY: ut-components
 ut-components:
-	@set -e; for d in $(UT_DIRS); do $(MAKE) -C $$d all; done
+	$(Q)set -e; for d in $(UT_DIRS); do $(MAKE) -C $$d all; done
 
 # Separate from `test`: these drive an INSTALLED SDK end-to-end, so they need
 # `make sdk_install_pkg` and its installer run first, which the unit tests do not.
 .PHONY: functest
 functest:
-	@$(CURDIR)/test/run_tests.sh
+	$(Q)$(CURDIR)/test/run_tests.sh

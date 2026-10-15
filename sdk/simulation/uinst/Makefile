@@ -54,10 +54,10 @@ linux-objs:
 $(OBJ1): linux-objs
 
 $(OBJDIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 .PHONY: clean
 clean:
 	$(MAKE) -C linux clean
-	@$(RM) *.o *.a *.so
-	@$(RM) -r $(OBJDIR)
+	$(Q)$(RM) *.o *.a *.so
+	$(Q)$(RM) -r $(OBJDIR)

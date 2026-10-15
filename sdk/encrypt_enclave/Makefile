@@ -5,11 +5,6 @@
 #
 
 include ../../buildenv.mk
-ifndef VERBOSE
-	PCLVERBOSE := @
-else
-	PCLVERBOSE := 
-endif
 
 INC_DIR	:= -I$(COMMON_DIR)/inc -I$(COMMON_DIR)/inc/internal -I.
 CXXFLAGS += $(INC_DIR) -Wno-attributes -mrdrnd -fpie -Werror=format-security
@@ -27,19 +22,19 @@ TOOL_NAME := sgx_encrypt
 all: $(BUILD_DIR)/$(TOOL_NAME)
 
 $(BUILD_DIR) $(OBJDIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 $(OBJDIR)/%.o: %.cpp | $(OBJDIR)
-	$(PCLVERBOSE)$(CXX) -c $< -o $@ $(CXXFLAGS)
+	$(Q)$(CXX) -c $< -o $@ $(CXXFLAGS)
 	@echo "CXX  =>  $@"
 
 $(BUILD_DIR)/$(TOOL_NAME): $(OBJS) | $(BUILD_DIR)
-	$(PCLVERBOSE)$(CXX) $^ -o $@ $(LINK_FLAGS) $(LDFLAGS)
+	$(Q)$(CXX) $^ -o $@ $(LINK_FLAGS) $(LDFLAGS)
 	@echo "LINK =>  $@"
 
 .PHONY: clean
 clean:
-	$(PCLVERBOSE)$(RM) $(TOOL_NAME) $(CPP_FILES:.cpp=.o) $(OBJS) $(BUILD_DIR)/$(TOOL_NAME)
+	$(Q)$(RM) $(TOOL_NAME) $(CPP_FILES:.cpp=.o) $(OBJS) $(BUILD_DIR)/$(TOOL_NAME)
 
 .PHONY: rebuild
 rebuild:

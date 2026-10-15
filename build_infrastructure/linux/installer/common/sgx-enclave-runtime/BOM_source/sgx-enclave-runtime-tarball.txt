@@ -5,6 +5,7 @@ DeliveryName	InstallName	FileCheckSum	FileFeature	FileOwner
 <deliverydir>/sdk	<installdir>/sdk	0	main	STP
 <deliverydir>/SampleCode	<installdir>/SampleCode	0	main	STP
 <deliverydir>/buildenv.mk	<installdir>/buildenv.mk	0	main	STP
+<deliverydir>/verbose.mk	<installdir>/verbose.mk	0	main	STP
 <deliverydir>/License.txt	<installdir>/License.txt	0	main	STP
 <deliverydir>/README.md	<installdir>/README.md	0	main	STP
 <deliverydir>/build_infrastructure/linux/installer/common/sdk	<installdir>/build_infrastructure/linux/installer/common/sdk	0	main	STP

@@ -159,7 +159,7 @@ $(BUILD_DIR):
 
 .PHONY: clean
 clean:
-	@$(RM) -r $(OBJDIR) $(LIBTRTS)
+	$(Q)$(RM) -r $(OBJDIR) $(LIBTRTS)
 
 .PHONY: rebuild
 rebuild:

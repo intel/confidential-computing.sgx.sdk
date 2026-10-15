@@ -53,10 +53,10 @@ EDGER8R = $(EDGER8R_DIR)/_build/Edger8r.native
 LIBNAME := $(BUILD_DIR)/libsgx_tprotected_fs.a
 
 $(OBJDIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 $(BUILD_DIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 .PHONY: all
 all: $(LIBNAME)
@@ -75,9 +75,9 @@ $(OBJDIR)/%.o: %.cpp sgx_tprotected_fs_t.h | $(OBJDIR)
 
 .PHONY: clean
 clean:
-	@$(RM) -r $(OBJDIR)
-	@$(RM) $(LIBNAME)
-	@$(RM) sgx_tprotected_fs_t.*
+	$(Q)$(RM) -r $(OBJDIR)
+	$(Q)$(RM) $(LIBNAME)
+	$(Q)$(RM) sgx_tprotected_fs_t.*
 	$(MAKE) -C $(EDGER8R_DIR) clean
 .PHONY: rebuild
 rebuild: 

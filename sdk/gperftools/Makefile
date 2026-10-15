@@ -47,7 +47,7 @@ all: $(TCMALLOC)
 # now per-variant (one Makefile per build dir), so each variant reconfigures and
 # rebuilds independently rather than reusing the first variant's objects.
 libtcmalloc:
-	@$(MKDIR) $(GPERF_BUILD)
+	$(Q)$(MKDIR) $(GPERF_BUILD)
 	cd $(GPERF_BUILD) && \
 		( test -f Makefile || \
 			CFLAGS="$(CFLAGS)" \
@@ -60,7 +60,7 @@ $(TCMALLOC): libtcmalloc | $(BUILD_DIR)
 	$(CP) $(GPERF_BUILD)/.libs/libtcmalloc_minimal.a $@
 
 $(BUILD_DIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 .PHONY: clean
 # All flavors go, not just this pass's: the source-tree configure output below is
@@ -69,5 +69,5 @@ $(BUILD_DIR):
 # a tree built before the per-variant split has objects under $(SRCDIR) that only
 # that Makefile knows how to remove.
 clean:
-	@test ! -f $(SRCDIR)/Makefile || $(MAKE) -C $(SRCDIR) clean
-	@$(RM) -rf $(SRCDIR)/Makefile $(SRCDIR)/config.status $(SRCDIR)/src/config.h $(addprefix $(GPERF_BUILD_PREFIX),$(SGX_BUILD_VARIANTS)) $(TCMALLOC)
+	$(Q)test ! -f $(SRCDIR)/Makefile || $(MAKE) -C $(SRCDIR) clean
+	$(Q)$(RM) -rf $(SRCDIR)/Makefile $(SRCDIR)/config.status $(SRCDIR)/src/config.h $(addprefix $(GPERF_BUILD_PREFIX),$(SGX_BUILD_VARIANTS)) $(TCMALLOC)

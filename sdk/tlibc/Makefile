@@ -47,27 +47,27 @@ $(LIBC_NAME): $(LIBC_OBJS_FULL) | $(BUILD_DIR)
 	$(AR) rcs $@ $^
 
 $(OBJDIR)/string/consttime_memequal.o: string/consttime_memequal.c | $(OBJDIR)
-	@$(MKDIR) $(dir $@)
+	$(Q)$(MKDIR) $(dir $@)
 	$(CC)  $(filter-out -O2,$(CFLAGS)) -O1 $(CPPFLAGS) -c $< -o $@
 	
 $(OBJDIR)/%.o: %.c | $(OBJDIR)
-	@$(MKDIR) $(dir $@)
+	$(Q)$(MKDIR) $(dir $@)
 	$(CC)  $(CFLAGS)   $(CPPFLAGS) -c $< -o $@
 
 $(OBJDIR)/%.o: %.cpp | $(OBJDIR)
-	@$(MKDIR) $(dir $@)
+	$(Q)$(MKDIR) $(dir $@)
 	$(CXX) $(CXXFLAGS) $(CPPFLAGS) -c $< -o $@
 
 $(OBJDIR)/%.o: %.S | $(OBJDIR)
-	@$(MKDIR) $(dir $@)
+	$(Q)$(MKDIR) $(dir $@)
 	$(CC)  $(ASFLAGS)  $(CPPFLAGS) -c $< -o $@
 
 $(OBJDIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 $(BUILD_DIR):
 	$(MKDIR) $@
 
 .PHONY: clean
 clean:
-	@$(RM) -r $(OBJDIR) $(LIBC_NAME)
+	$(Q)$(RM) -r $(OBJDIR) $(LIBC_NAME)

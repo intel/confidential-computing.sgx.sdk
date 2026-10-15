@@ -90,6 +90,17 @@ COMPONENTS_DEFAULT_ONLY := uprotected_fs ptrace sample_crypto libcapable simulat
 .PHONY: components
 components: $(COMPONENTS) $(if $(filter 1,$(SKIP_MITIGATION_INDEPENDENT)),,$(COMPONENTS_DEFAULT_ONLY))
 
+# tlibc, compiler-rt and tlibcxx compile vendored code whose warnings run to
+# tens of thousands of stderr lines, so by default that stderr goes to
+# $(BUILD_DIR)/<sub-directory>.stderr.log rather than the console. A failure
+# prints the errors from it and its path, so the first run is enough to
+# diagnose it; V=1 prints all of it on the console instead. Callers need
+# $(BUILD_DIR) to exist first. A dry run (`make -n`) skips the log: make still
+# runs these $(MAKE) lines then, but not the recipe that creates $(BUILD_DIR).
+# $(1): the sub-directory being built.
+SUBMAKE_DRY_RUN = $(findstring n,$(firstword -$(MAKEFLAGS)))
+SUBMAKE_STDERR = $(if $(Q),$(if $(SUBMAKE_DRY_RUN),,2> $(BUILD_DIR)/$(1).stderr.log || { echo "ERROR: building $(1) failed. Its errors follow; full compiler output: $(BUILD_DIR)/$(1).stderr.log" >&2; grep -E -A3 ': (fatal )?error: |\*\*\* ' $(BUILD_DIR)/$(1).stderr.log | head -n 60 >&2; exit 1; }))
+
 # ---------------------------------------------------
 #  tstdc
 #      includes: tlibc, tlibthread, compiler-rt, tsafecrt
@@ -98,31 +109,31 @@ components: $(COMPONENTS) $(if $(filter 1,$(SKIP_MITIGATION_INDEPENDENT)),,$(COM
 tstdc: $(LIBTLIBC)
 
 ifndef SERVTD_ATTEST
-$(LIBTLIBC): tlibthread compiler-rt tsafecrt tsetjmp tmm_rsrv
-	$(MAKE) -C tlibc/ -j$(shell nproc) 2> /dev/null
-	@$(MKDIR) $(BUILD_DIR)/.compiler-rt $(BUILD_DIR)/.tlibthread $(BUILD_DIR)/.tsafecrt $(BUILD_DIR)/.tsetjmp $(BUILD_DIR)/.tmm_rsrv
-	@$(RM) -f $(BUILD_DIR)/.compiler-rt/*   && cd $(BUILD_DIR)/.compiler-rt && $(AR) x $(BUILD_DIR)/libcompiler-rt.a
-	@$(RM) -f $(BUILD_DIR)/.tlibthread/*    && cd $(BUILD_DIR)/.tlibthread && $(AR) x $(BUILD_DIR)/libtlibthread.a
-	@$(RM) -f $(BUILD_DIR)/.tsafecrt/*      && cd $(BUILD_DIR)/.tsafecrt   && $(AR) x $(BUILD_DIR)/libsgx_tsafecrt.a
-	@$(RM) -f $(BUILD_DIR)/.tsetjmp/*.o     && cd $(BUILD_DIR)/.tsetjmp    && $(AR) x $(BUILD_DIR)/libsgx_tsetjmp.a
-	@$(RM) -f $(BUILD_DIR)/.tmm_rsrv/*.o    && cd $(BUILD_DIR)/.tmm_rsrv   && $(AR) x $(BUILD_DIR)/libsgx_tmm_rsrv.a
+$(LIBTLIBC): tlibthread compiler-rt tsafecrt tsetjmp tmm_rsrv | $(BUILD_DIR)
+	$(MAKE) -C tlibc/ -j$(shell nproc) $(call SUBMAKE_STDERR,tlibc)
+	$(Q)$(MKDIR) $(BUILD_DIR)/.compiler-rt $(BUILD_DIR)/.tlibthread $(BUILD_DIR)/.tsafecrt $(BUILD_DIR)/.tsetjmp $(BUILD_DIR)/.tmm_rsrv
+	$(Q)$(RM) -f $(BUILD_DIR)/.compiler-rt/*   && cd $(BUILD_DIR)/.compiler-rt && $(AR) x $(BUILD_DIR)/libcompiler-rt.a
+	$(Q)$(RM) -f $(BUILD_DIR)/.tlibthread/*    && cd $(BUILD_DIR)/.tlibthread && $(AR) x $(BUILD_DIR)/libtlibthread.a
+	$(Q)$(RM) -f $(BUILD_DIR)/.tsafecrt/*      && cd $(BUILD_DIR)/.tsafecrt   && $(AR) x $(BUILD_DIR)/libsgx_tsafecrt.a
+	$(Q)$(RM) -f $(BUILD_DIR)/.tsetjmp/*.o     && cd $(BUILD_DIR)/.tsetjmp    && $(AR) x $(BUILD_DIR)/libsgx_tsetjmp.a
+	$(Q)$(RM) -f $(BUILD_DIR)/.tmm_rsrv/*.o    && cd $(BUILD_DIR)/.tmm_rsrv   && $(AR) x $(BUILD_DIR)/libsgx_tmm_rsrv.a
 	$(CP) $(BUILD_DIR)/libtlibc.a $@
 	$(AR) qD $@ $(BUILD_DIR)/.compiler-rt/*.o
 	$(AR) qD $@ $(BUILD_DIR)/.tlibthread/*.o
 	$(AR) qD $@ $(BUILD_DIR)/.tsafecrt/*.o
 	$(AR) qD $@ $(BUILD_DIR)/.tsetjmp/*.o
 	$(AR) qD $@ $(BUILD_DIR)/.tmm_rsrv/*.o
-	@$(RM) -rf $(BUILD_DIR)/.compiler-rt
-	@$(RM) -rf $(BUILD_DIR)/.tlibthread $(BUILD_DIR)/.tsafecrt 
-	@$(RM) -rf $(BUILD_DIR)/.tsetjmp $(BUILD_DIR)/.tmm_rsrv
+	$(Q)$(RM) -rf $(BUILD_DIR)/.compiler-rt
+	$(Q)$(RM) -rf $(BUILD_DIR)/.tlibthread $(BUILD_DIR)/.tsafecrt 
+	$(Q)$(RM) -rf $(BUILD_DIR)/.tsetjmp $(BUILD_DIR)/.tmm_rsrv
 else
-$(LIBTLIBC): tlibthread tsafecrt tsetjmp tmm_rsrv
-	$(MAKE) -C tlibc/ SERVTD_ATTEST=1 -j$(shell nproc) 2> /dev/null
-	@$(MKDIR) $(BUILD_DIR)/.tlibthread $(BUILD_DIR)/.tsafecrt $(BUILD_DIR)/.tsetjmp  $(BUILD_DIR)/.tmm_rsrv
-	@$(RM) -f $(BUILD_DIR)/.tlibthread/*    && cd $(BUILD_DIR)/.tlibthread && $(AR) x $(BUILD_DIR)/libtlibthread.a
-	@$(RM) -f $(BUILD_DIR)/.tsafecrt/*      && cd $(BUILD_DIR)/.tsafecrt   && $(AR) x $(BUILD_DIR)/libsgx_tsafecrt.a
-	@$(RM) -f $(BUILD_DIR)/.tsetjmp/*       && cd $(BUILD_DIR)/.tsetjmp    && $(AR) x $(BUILD_DIR)/libsgx_tsetjmp.a
-	@$(RM) -f $(BUILD_DIR)/.tmm_rsrv/*      && cd $(BUILD_DIR)/.tmm_rsrv    && $(AR) x $(BUILD_DIR)/libsgx_tmm_rsrv.a
+$(LIBTLIBC): tlibthread tsafecrt tsetjmp tmm_rsrv | $(BUILD_DIR)
+	$(MAKE) -C tlibc/ SERVTD_ATTEST=1 -j$(shell nproc) $(call SUBMAKE_STDERR,tlibc)
+	$(Q)$(MKDIR) $(BUILD_DIR)/.tlibthread $(BUILD_DIR)/.tsafecrt $(BUILD_DIR)/.tsetjmp  $(BUILD_DIR)/.tmm_rsrv
+	$(Q)$(RM) -f $(BUILD_DIR)/.tlibthread/*    && cd $(BUILD_DIR)/.tlibthread && $(AR) x $(BUILD_DIR)/libtlibthread.a
+	$(Q)$(RM) -f $(BUILD_DIR)/.tsafecrt/*      && cd $(BUILD_DIR)/.tsafecrt   && $(AR) x $(BUILD_DIR)/libsgx_tsafecrt.a
+	$(Q)$(RM) -f $(BUILD_DIR)/.tsetjmp/*       && cd $(BUILD_DIR)/.tsetjmp    && $(AR) x $(BUILD_DIR)/libsgx_tsetjmp.a
+	$(Q)$(RM) -f $(BUILD_DIR)/.tmm_rsrv/*      && cd $(BUILD_DIR)/.tmm_rsrv    && $(AR) x $(BUILD_DIR)/libsgx_tmm_rsrv.a
 	$(CP) $(BUILD_DIR)/libtlibc.a $@
 	$(AR) qD $@ $(BUILD_DIR)/.tlibthread/*.o
 	$(AR) qD $@ $(BUILD_DIR)/.tsafecrt/*.o
@@ -139,8 +150,8 @@ tsafecrt:
 	$(MAKE) -C tsafecrt/
 
 .PHONY: compiler-rt
-compiler-rt:
-	$(MAKE) -C compiler-rt/ 2> /dev/null
+compiler-rt: | $(BUILD_DIR)
+	$(MAKE) -C compiler-rt/ $(call SUBMAKE_STDERR,compiler-rt)
 
 .PHONY: tsetjmp
 tsetjmp:
@@ -166,16 +177,16 @@ pthread: edger8r
 tcxx: $(LIBTCXX)
 
 $(LIBTCXX): cpprt tlibcxx
-	@$(MKDIR) $(BUILD_DIR)/.tlibcxx
-	@$(RM) -f $(BUILD_DIR)/.tlibcxx/*
-	@cd $(BUILD_DIR)/.tlibcxx    && $(AR) x $(BUILD_DIR)/libcxx.a
+	$(Q)$(MKDIR) $(BUILD_DIR)/.tlibcxx
+	$(Q)$(RM) -f $(BUILD_DIR)/.tlibcxx/*
+	$(Q)cd $(BUILD_DIR)/.tlibcxx    && $(AR) x $(BUILD_DIR)/libcxx.a
 	$(CP) $(BUILD_DIR)/libcpprt.a $@
 	$(AR) qD $@ $(BUILD_DIR)/.tlibcxx/*.o
 ifdef SERVTD_ATTEST
-	@$(MKDIR) $(BUILD_DIR)/.cpprt
-	@$(RM) -f $(BUILD_DIR)/.cpprt/*   && cd $(BUILD_DIR)/.cpprt && $(AR) x $(BUILD_DIR)/libcpprt.a
+	$(Q)$(MKDIR) $(BUILD_DIR)/.cpprt
+	$(Q)$(RM) -f $(BUILD_DIR)/.cpprt/*   && cd $(BUILD_DIR)/.cpprt && $(AR) x $(BUILD_DIR)/libcpprt.a
 else
-	@$(RM) -rf $(BUILD_DIR)/.tlibcxx
+	$(Q)$(RM) -rf $(BUILD_DIR)/.tlibcxx
 endif
 
 .PHONY: cpprt
@@ -184,7 +195,7 @@ cpprt: libcxxrt
 
 .PHONY: tlibcxx
 tlibcxx: $(BUILD_DIR)
-	$(MAKE) -C tlibcxx/ 2> /dev/null
+	$(MAKE) -C tlibcxx/ $(call SUBMAKE_STDERR,tlibcxx)
 	$(CP) tlibcxx/README.sgx $(BUILD_DIR)/libc++_Changes_SGX.txt
 
 # ---------------------------------------------------
@@ -196,13 +207,13 @@ tservice: $(LIBTSE)
 
 # Depend on actual files, not PHONY targets, so parallel make waits for the files to exist.
 $(LIBTSE): $(BUILD_DIR)/libselib.a $(BUILD_DIR)/libtSeal.a $(BUILD_DIR)/libsgx_dh.a
-	@$(MKDIR) $(BUILD_DIR)/.tservice
-	@$(RM) -f $(BUILD_DIR)/.tservice/*
+	$(Q)$(MKDIR) $(BUILD_DIR)/.tservice
+	$(Q)$(RM) -f $(BUILD_DIR)/.tservice/*
 	cd $(BUILD_DIR)/.tservice && $(AR) x $(BUILD_DIR)/libtSeal.a
 	cd $(BUILD_DIR)/.tservice && $(AR) x $(BUILD_DIR)/libsgx_dh.a
 	$(CP) $(BUILD_DIR)/libselib.a $@
 	$(AR) rsD $@ $(BUILD_DIR)/.tservice/*.o
-	@$(RM) -rf  $(BUILD_DIR)/.tservice
+	$(Q)$(RM) -rf  $(BUILD_DIR)/.tservice
 
 .PHONY: selib
 selib:
@@ -349,31 +360,31 @@ servtd_attest: tstdc tcxx edger8r
 .PHONY: clean_legacy
 clean_legacy:
 	@echo "Cleaning legacy build artifacts (pre-per-variant-refactor)..."
-	@$(RM) -f compiler-rt/*.o compiler-rt/libcompiler-rt.a
-	@$(RM) -f tsetjmp/*.o tsetjmp/libsgx_tsetjmp.a
-	@$(RM) -f tlibthread/*.o tlibthread/libtlibthread.a
-	@$(RM) -f tsafecrt/pal/src/*.o tsafecrt/pal/src/safecrt/*.o tsafecrt/libsgx_tsafecrt.a
-	@$(RM) -f tmm_rsrv/*.o tmm_rsrv/libsgx_tmm_rsrv.a
-	@$(RM) -f pthread/*.o pthread/libsgx_pthread.a
-	@$(RM) -f tvl/*.o tvl/libsgx_dcap_tvl.a
-	@find tlibc -name '*.o' -delete 2>/dev/null || true
-	@$(RM) -f tlibc/libtlibc.a
-	@$(RM) -f trts/*.o trts/linux/*.o trts/linux/libsgx_trts.a trts/linux/libsgx_ossl_fips.a
-	@$(RM) -f selib/*.o selib/linux/libselib.a
-	@$(RM) -f tseal/*.o tseal/linux/libtSeal.a
-	@$(RM) -f ec_dh_lib/*.o ec_dh_lib/libsgx_dh.a
-	@$(RM) -f cpprt/libcpprt.a cpprt/linux/*.o cpprt/memory_manage/*.o cpprt/*.o
-	@$(RM) -rf cpprt/obj
-	@$(RM) -f tlibcxx/libcxx.a tlibcxx/src/*.o
-	@$(RM) -f ttls/*.o ttls/libsgx_ttls.a ttls/libtdx_tls.a ttls/tdx_*.o
-	@$(RM) -f utls/*.o utls/libsgx_utls.a utls/../ttls/*.o
-	@$(RM) -f protected_fs/sgx_tprotected_fs/*.o protected_fs/sgx_tprotected_fs/libsgx_tprotected_fs.a
-	@$(RM) -f switchless/sgx_tswitchless/*.o switchless/sgx_tswitchless/libsgx_tswitchless.a
-	@$(RM) -f tlibcrypto/*.o tlibcrypto/ipp/*.o tlibcrypto/ipp/ipp_disp/intel64/*.o tlibcrypto/libsgx_tcrypto.a tlibcrypto/ipp/libsgx_tcrypto_ipp.a tlibcrypto/libsgx_disp.a
+	$(Q)$(RM) -f compiler-rt/*.o compiler-rt/libcompiler-rt.a
+	$(Q)$(RM) -f tsetjmp/*.o tsetjmp/libsgx_tsetjmp.a
+	$(Q)$(RM) -f tlibthread/*.o tlibthread/libtlibthread.a
+	$(Q)$(RM) -f tsafecrt/pal/src/*.o tsafecrt/pal/src/safecrt/*.o tsafecrt/libsgx_tsafecrt.a
+	$(Q)$(RM) -f tmm_rsrv/*.o tmm_rsrv/libsgx_tmm_rsrv.a
+	$(Q)$(RM) -f pthread/*.o pthread/libsgx_pthread.a
+	$(Q)$(RM) -f tvl/*.o tvl/libsgx_dcap_tvl.a
+	$(Q)find tlibc -name '*.o' -delete 2>/dev/null || true
+	$(Q)$(RM) -f tlibc/libtlibc.a
+	$(Q)$(RM) -f trts/*.o trts/linux/*.o trts/linux/libsgx_trts.a trts/linux/libsgx_ossl_fips.a
+	$(Q)$(RM) -f selib/*.o selib/linux/libselib.a
+	$(Q)$(RM) -f tseal/*.o tseal/linux/libtSeal.a
+	$(Q)$(RM) -f ec_dh_lib/*.o ec_dh_lib/libsgx_dh.a
+	$(Q)$(RM) -f cpprt/libcpprt.a cpprt/linux/*.o cpprt/memory_manage/*.o cpprt/*.o
+	$(Q)$(RM) -rf cpprt/obj
+	$(Q)$(RM) -f tlibcxx/libcxx.a tlibcxx/src/*.o
+	$(Q)$(RM) -f ttls/*.o ttls/libsgx_ttls.a ttls/libtdx_tls.a ttls/tdx_*.o
+	$(Q)$(RM) -f utls/*.o utls/libsgx_utls.a utls/../ttls/*.o
+	$(Q)$(RM) -f protected_fs/sgx_tprotected_fs/*.o protected_fs/sgx_tprotected_fs/libsgx_tprotected_fs.a
+	$(Q)$(RM) -f switchless/sgx_tswitchless/*.o switchless/sgx_tswitchless/libsgx_tswitchless.a
+	$(Q)$(RM) -f tlibcrypto/*.o tlibcrypto/ipp/*.o tlibcrypto/ipp/ipp_disp/intel64/*.o tlibcrypto/libsgx_tcrypto.a tlibcrypto/ipp/libsgx_tcrypto_ipp.a tlibcrypto/libsgx_disp.a
 # The SGXSSL crypto backend was removed in 2.31; these two still clean up object
 # files left in a user's tree by a pre-2.31 build. Safe to delete once no one is
 # upgrading across that boundary in place (i.e. 2.34++).
-	@$(RM) -f tlibcrypto/sgxssl/*.o tlibcrypto/sgxssl/libsgx_tcrypto_sgxssl.a
+	$(Q)$(RM) -f tlibcrypto/sgxssl/*.o tlibcrypto/sgxssl/libsgx_tcrypto_sgxssl.a
 
 .PHONY: clean
 clean: clean_legacy
@@ -410,15 +421,16 @@ clean: clean_legacy
 	$(MAKE) -C ttls						           clean
 	$(MAKE) -C utls						           clean
 	$(MAKE) -C tvl						           clean
-	@$(RM) $(LIBTLIBC) $(LIBTCXX) $(LIBTSE)
-	@$(RM) $(BUILD_DIR)/libc++_Changes_SGX.txt
-	@$(RM) -rf $(BUILD_DIR)/.compiler-rt
-	@$(RM) -rf $(BUILD_DIR)/.tlibthread
-	@$(RM) -rf $(BUILD_DIR)/.tsafecrt
-	@$(RM) -rf $(BUILD_DIR)/.tsetjmp
-	@$(RM) -rf $(BUILD_DIR)/.tmm_rsrv
-	@$(RM) -rf $(BUILD_DIR)/.tlibcxx
-	@$(RM) -rf $(BUILD_DIR)/.cpprt
+	$(Q)$(RM) $(LIBTLIBC) $(LIBTCXX) $(LIBTSE)
+	$(Q)$(RM) $(BUILD_DIR)/libc++_Changes_SGX.txt
+	$(Q)$(RM) $(addprefix $(BUILD_DIR)/,$(addsuffix .stderr.log,tlibc compiler-rt tlibcxx))
+	$(Q)$(RM) -rf $(BUILD_DIR)/.compiler-rt
+	$(Q)$(RM) -rf $(BUILD_DIR)/.tlibthread
+	$(Q)$(RM) -rf $(BUILD_DIR)/.tsafecrt
+	$(Q)$(RM) -rf $(BUILD_DIR)/.tsetjmp
+	$(Q)$(RM) -rf $(BUILD_DIR)/.tmm_rsrv
+	$(Q)$(RM) -rf $(BUILD_DIR)/.tlibcxx
+	$(Q)$(RM) -rf $(BUILD_DIR)/.cpprt
 ifneq ($(filter LOAD CF,$(MITIGATION-CVE-2020-0551)),)
 	@# When building with MITIGATION, we also remove the variant-specific directory (build/linuxLOAD or build/linuxCF).
 	@# These directories contain ONLY SDK outputs, so full removal is safe.
@@ -429,5 +441,5 @@ ifneq ($(filter LOAD CF,$(MITIGATION-CVE-2020-0551)),)
 	@# Without MITIGATION, we do NOT remove the entire build/linux directory because it may contain
 	@# PSW outputs (urts) or other non-SDK artifacts. We rely on
 	@# component-level clean targets above to remove SDK artifacts only.
-	@$(RM) -rf $(BUILD_DIR)$(MITIGATION-CVE-2020-0551)
+	$(Q)$(RM) -rf $(BUILD_DIR)$(MITIGATION-CVE-2020-0551)
 endif

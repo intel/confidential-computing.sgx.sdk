@@ -58,10 +58,10 @@ LIBNAME := $(BUILD_DIR)/libsgx_ttls.a
 LIBNAME_TDX := $(BUILD_DIR)/libtdx_tls.a
 
 $(OBJDIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 $(BUILD_DIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 .PHONY: all cbor_trusted cbor_untrusted PREPARE_SGX_SSL
 all: $(LIBNAME) $(LIBNAME_TDX)
@@ -81,14 +81,14 @@ $(LIBNAME): $(OBJ) | $(BUILD_DIR)
 	$(MKDIR) $(BUILD_DIR)/.libsgx_cbor
 	$(RM) $(BUILD_DIR)/.libsgx_cbor/* && cd $(BUILD_DIR)/.libsgx_cbor && $(AR) x $(TRUSTED_CBOR_LIB_DIR)/$(TRUSTED_CBOR_LIB)
 	$(AR) rs $@ $(BUILD_DIR)/.libsgx_cbor/*.o
-	@$(RM) -r $(BUILD_DIR)/.libsgx_cbor
+	$(Q)$(RM) -r $(BUILD_DIR)/.libsgx_cbor
 
 $(LIBNAME_TDX): $(OBJ_TDX) | $(BUILD_DIR)
 	$(AR) rs $@ $(OBJ_TDX)
 	$(MKDIR) $(BUILD_DIR)/.tdx_cbor
 	$(RM) $(BUILD_DIR)/.tdx_cbor/* && cd $(BUILD_DIR)/.tdx_cbor && $(AR) x $(UNTRUSTED_CBOR_LIB_DIR)/$(UNTRUSTED_CBOR_LIB)
 	$(AR) rs $@ $(BUILD_DIR)/.tdx_cbor/*.o
-	@$(RM) -r $(BUILD_DIR)/.tdx_cbor
+	$(Q)$(RM) -r $(BUILD_DIR)/.tdx_cbor
 
 # ttls.cpp includes sgx_ttls_t.h unconditionally, so the TDX objects need the
 # generated header too -- without this a parallel build can compile them first.
@@ -104,9 +104,9 @@ $(OBJDIR)/tdx_%.o: %.cpp | $(OBJDIR)
 
 .PHONY: clean
 clean:
-	@$(RM) -r $(OBJDIR)
-	@$(RM) *_t.* *_u.*
-	@$(RM) $(LIBNAME) $(LIBNAME_TDX)
+	$(Q)$(RM) -r $(OBJDIR)
+	$(Q)$(RM) *_t.* *_u.*
+	$(Q)$(RM) $(LIBNAME) $(LIBNAME_TDX)
 	$(MAKE) -C $(EDGER8R_DIR) clean
 	$(MAKE) -C $(CBOR_PATH) clean
 

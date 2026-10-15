@@ -37,8 +37,8 @@ $(OBJDIR)/%.o: %.cpp | $(OBJDIR)
 	$(CXX) -c $(CXXFLAGS) $(CPPFLAGS) $< -o $@
 
 $(OBJDIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 .PHONY: clean
 clean:
-	@$(RM) *.o libsesimu_t.a $(OBJS) $(LIBSESIMU_T)
+	$(Q)$(RM) *.o libsesimu_t.a $(OBJS) $(LIBSESIMU_T)

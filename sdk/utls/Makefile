@@ -48,10 +48,10 @@ CERT_OBJ := $(addprefix $(OBJDIR)/, $(notdir $(HOST_CERT_SRC:.cpp=.o)))
 LIBNAME  = $(BUILD_DIR)/libsgx_utls.a
 
 $(OBJDIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 $(BUILD_DIR):
-	@$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 .PHONY: all cbor_untrusted
 all: $(LIBNAME)
@@ -61,7 +61,7 @@ $(LIBNAME): $(OBJ) $(CERT_OBJ) | $(BUILD_DIR)
 	$(MKDIR) $(BUILD_DIR)/.libcbor
 	$(RM) $(BUILD_DIR)/.libcbor/* && cd $(BUILD_DIR)/.libcbor && $(AR) x $(UNTRUSTED_CBOR_LIB_DIR)/$(UNTRUSTED_CBOR_LIB)
 	$(AR) rs $@ $(BUILD_DIR)/.libcbor/*.o
-	@$(RM) -r $(BUILD_DIR)/.libcbor
+	$(Q)$(RM) -r $(BUILD_DIR)/.libcbor
 
 $(OBJDIR)/%.o: %.cpp cbor_untrusted | $(OBJDIR)
 	$(CXX) $(CXXFLAGS) -Wno-deprecated-declarations $(INCLUDE) -c $< -o $@
@@ -77,8 +77,8 @@ cbor_untrusted:
 
 .PHONY: clean
 clean:
-	@$(RM) -r $(OBJDIR)
-	@$(RM) $(LIBNAME)
+	$(Q)$(RM) -r $(OBJDIR)
+	$(Q)$(RM) $(LIBNAME)
 	$(MAKE) -C $(CBOR_PATH) clean
 
 .PHONY: rebuild
