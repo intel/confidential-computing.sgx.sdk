@@ -79,4 +79,4 @@ $(BUILD_DIR):
 # that Makefile knows how to remove.
 clean:
 	$(Q)test ! -f $(SRCDIR)/Makefile || $(MAKE) -C $(SRCDIR) clean
-	$(Q)$(RM) -rf $(SRCDIR)/Makefile $(SRCDIR)/config.status $(SRCDIR)/src/config.h $(addprefix $(GPERF_BUILD_PREFIX),$(SGX_BUILD_VARIANTS)) $(TCMALLOC)
+	$(Q)$(RM) -rf $(SRCDIR)/Makefile $(SRCDIR)/config.status $(SRCDIR)/src/config.h $(SRCDIR)/.sgx-autogen.prepared $(addprefix $(GPERF_BUILD_PREFIX),$(SGX_BUILD_VARIANTS)) $(TCMALLOC)

@@ -16,10 +16,25 @@ else
   unlock_srcdir() { :; }
 fi
 
-(
-  cd "$srcdir" &&
-  autoreconf --force -v --install
-) || exit
+# The shared source tree is prepared (autoreconf, then the configure patch below)
+# only when it has not been yet, or an autotools input changed since. Preparing
+# it again for every variant rewrote configure under the variants already
+# configured, so their next make re-ran configure and rebuilt them from scratch.
+prepared="$srcdir/.sgx-autogen.prepared"
+srcdir_needs_prep() {
+  test -f "$prepared" && test -f "$srcdir/configure" || return 0
+  test -n "$(find "$srcdir" -newer "$prepared" \( -name configure.ac -o -name Makefile.am \
+               -o -name '*.m4' -o -name autogen.sh \) -print)"
+}
+if srcdir_needs_prep; then
+  rm -f "$prepared"
+  (
+    cd "$srcdir" &&
+    autoreconf --force -v --install
+  ) || exit
+else
+  echo "autogen.sh: $srcdir is already prepared; not running autoreconf"
+fi
 
 # VPATH configure fails if the *source tree* has legacy in-tree configure/libtool
 # outputs. This cleanup is source-tree-only ($srcdir/...) and does NOT touch
@@ -63,6 +78,9 @@ else
   line_start=`expr $line_end - 30`  #Search an scope
   sed -i "${line_start},${line_end} s/^_ACEOF/#pragma GCC push_options\r\n#pragma GCC optimize (\"-fomit-frame-pointer\")\r\nvoid __x86_return_thunk(){__asm__(\"ret\\\n\\\t\");}\r\nvoid __x86_indirect_thunk_rax(){__asm__(\"jmp \*%rax\\\n\\\t\");}\r\n#pragma GCC pop_options\r\n_ACEOF/" "$srcdir/configure"
 fi
+
+# Written last, once the configure patch above is in place.
+test -f "$prepared" || touch "$prepared"
 
 # Lock stays held through configure: it reads the shared $srcdir autotools output
 # (configure, */Makefile.in, aclocal.m4, config/) that another variant's autoreconf

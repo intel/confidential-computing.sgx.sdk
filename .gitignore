@@ -27,6 +27,9 @@ _build/
 # flock markers used by the autotools autogen.sh scripts to serialize source-tree
 # preparation across parallel variant builds; intentionally never unlinked.
 **/.sgx-autogen.lock
+# Written by those autogen.sh scripts once the shared source tree is prepared, so
+# configuring another variant does not regenerate it (removed by `make clean`).
+**/.sgx-autogen.prepared
 
 # files downloaded in preparation phase
 BSD-3-Clause.txt

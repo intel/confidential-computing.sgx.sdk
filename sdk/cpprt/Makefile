@@ -133,5 +133,6 @@ clean:
               $(LIBUNWIND_DIR)/include/pthread_compat.h \
               $(LIBUNWIND_DIR)/src/Makefile.in   \
               $(LIBUNWIND_DIR)/Makefile          \
-              $(LIBUNWIND_DIR)/m4
+              $(LIBUNWIND_DIR)/m4                  \
+              $(LIBUNWIND_DIR)/.sgx-autogen.prepared
 
