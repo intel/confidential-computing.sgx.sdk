@@ -49,7 +49,7 @@ Platform Software (PSW).
 
 ## Building and testing
 
-A real build needs the prerequisites listed in [README.md](../README.md). The
+A real build needs the prerequisites listed in [BUILDING.md](../BUILDING.md). The
 common SDK build flow (for the runtime part, see
 [enclave_runtime/README.md](../enclave_runtime/README.md)) is:
 ```bash

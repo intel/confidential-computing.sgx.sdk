@@ -2,7 +2,7 @@
 
 Source for the Intel&reg; Software Guard Extensions Software Development Kit (Intel&reg; SGX SDK): the trusted in-enclave libraries and runtime, the untrusted host-side helper libraries, and the build/signing toolchain.
 
-For repository context and build instructions see [../README.md](../README.md).
+For repository context see [../README.md](../README.md); for build instructions see [../BUILDING.md](../BUILDING.md).
 
 ## API and developer documentation
 
@@ -13,7 +13,7 @@ The SDK APIs and programming model are comprehensively covered by the official I
 
 ## What this source tree builds
 
-The SDK builds as a self-contained **binary installer** (`sgx_linux_x64_sdk_<version>.bin`) that installs into a directory of your choice (e.g. `/opt/intel/sgxsdk`). It is not distributed as individual `.deb`/`.rpm` packages. See [../README.md#install-the-intel-sgx-sdk](../README.md#install-the-intel-sgx-sdk) for installation instructions.
+The SDK builds as a self-contained **binary installer** (`sgx_linux_x64_sdk_<version>.bin`) that installs into a directory of your choice (e.g. `/opt/intel/sgxsdk`). It is not distributed as individual `.deb`/`.rpm` packages. See [../INSTALL.md#install-the-intel-sgx-sdk](../INSTALL.md#install-the-intel-sgx-sdk) for installation instructions.
 
 The installer bundles:
 
@@ -38,7 +38,7 @@ Simulation mode (`SGX_MODE=SIM`) replaces the SGX hardware instructions with sof
 
 ## Make targets and build flavors
 
-Building and packaging are driven from the repository root — see [../README.md#build-the-intel-sgx-sdk](../README.md#build-the-intel-sgx-sdk) for the full workflow. The entry point is `make sdk` (with mitigation variants) or `make sdk_install_pkg` to produce the installer.
+Building and packaging are driven from the repository root — see [../BUILDING.md#build-the-intel-sgx-sdk](../BUILDING.md#build-the-intel-sgx-sdk) for the full workflow. The entry point is `make sdk` (with mitigation variants) or `make sdk_install_pkg` to produce the installer.
 
 > [!NOTE]
 >  [`Makefile`](Makefile) in this directory is **self-contained for a single build pass**: it includes [`Makefile.source`](Makefile.source) (which lists every SDK component to compile) and can be invoked directly, e.g.:
@@ -53,6 +53,6 @@ Building and packaging are driven from the repository root — see [../README.md
 > Invoking the top-level `make preparation` target is required before the first build, to fetch prebuilts, initialize submodules, and apply patches.
 >
 
-Mitigation behavior is controlled by `MITIGATION-CVE-2020-0551`; installer packaging variants are exposed by top-level `sdk_install_pkg`, `sdk_install_pkg_no_mitigation`, and `sdk_install_pkg_from_source` targets. See [../README.md#build-the-intel-sgx-sdk](../README.md#build-the-intel-sgx-sdk) for details.
+Mitigation behavior is controlled by `MITIGATION-CVE-2020-0551`; installer packaging variants are exposed by top-level `sdk_install_pkg`, `sdk_install_pkg_no_mitigation`, and `sdk_install_pkg_from_source` targets. See [../BUILDING.md#build-the-intel-sgx-sdk](../BUILDING.md#build-the-intel-sgx-sdk) for details.
 
-`tlibcrypto` is backed by Intel&reg; IPP crypto. The alternative SGXSSL/OpenSSL backend (`USE_OPT_LIBS=0`) was removed in 2.31 — see [../README.md#build-the-intel-sgx-sdk](../README.md#build-the-intel-sgx-sdk) for the migration path.
+`tlibcrypto` is backed by Intel&reg; IPP crypto. The alternative SGXSSL/OpenSSL backend (`USE_OPT_LIBS=0`) was removed in 2.31 — see [../BUILDING.md#build-the-intel-sgx-sdk](../BUILDING.md#build-the-intel-sgx-sdk) for the migration path.

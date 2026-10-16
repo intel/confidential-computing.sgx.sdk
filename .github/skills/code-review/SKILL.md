@@ -151,7 +151,7 @@ These limits are fixed; a construct outside the language or toolchain window is 
   Trusted code is bound hardest, since it links the in-enclave C++ runtime subset rather than the system library.
   Untrusted components *may* be permitted to go beyond C++17, but treat that as a decision to confirm rather than assume, and the toolchain floor still governs either way.
   Shipped headers may be compiled by downstream consumers at a newer standard, so they must still compile cleanly and degrade gracefully.
-- The toolchain floor is what [README.md](../../../README.md) states: its supported-OS list together with the compiler and library minimums it gives.
+- The toolchain floor is what the supported-OS list in [README.md](../../../README.md) states, together with the compiler and library minimums given in [BUILDING.md](../../../BUILDING.md).
   Both move over time, so read them there rather than trusting a version named here.
   Flag anything assuming a newer compiler, glibc, binutils or CMake than that floor, including newly added `-W`/`-f` flags and `-Werror`, which can fail on a compiler the CI matrix does not cover.
 - The top-level build interface is external as well, because packagers build from these sources.

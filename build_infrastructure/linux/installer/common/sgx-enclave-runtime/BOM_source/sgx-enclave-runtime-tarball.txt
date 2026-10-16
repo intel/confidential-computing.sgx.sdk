@@ -8,6 +8,8 @@ DeliveryName	InstallName	FileCheckSum	FileFeature	FileOwner
 <deliverydir>/verbose.mk	<installdir>/verbose.mk	0	main	STP
 <deliverydir>/License.txt	<installdir>/License.txt	0	main	STP
 <deliverydir>/README.md	<installdir>/README.md	0	main	STP
+<deliverydir>/BUILDING.md	<installdir>/BUILDING.md	0	main	STP
+<deliverydir>/INSTALL.md	<installdir>/INSTALL.md	0	main	STP
 <deliverydir>/build_infrastructure/linux/installer/common/sdk	<installdir>/build_infrastructure/linux/installer/common/sdk	0	main	STP
 <deliverydir>/build_infrastructure/linux/installer/common/sgx-enclave-runtime	<installdir>/build_infrastructure/linux/installer/common/sgx-enclave-runtime	0	main	STP
 <deliverydir>/build_infrastructure/linux/installer/common/gen_source	<installdir>/build_infrastructure/linux/installer/common/gen_source	0	main	STP
