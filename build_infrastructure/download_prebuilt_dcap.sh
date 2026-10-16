@@ -10,7 +10,7 @@
 
 top_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 out_dir=$top_dir
-dcap_version=1.27
+dcap_version=1.28
 prebuilt_file_name=prebuilt_dcap_${dcap_version}.tar.gz
 checksum_file=SHA256SUM_prebuilt_dcap_${dcap_version}.cfg
 server_url_path=https://download.01.org/intel-sgx/sgx-dcap/${dcap_version}/linux/
