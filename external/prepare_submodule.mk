@@ -60,6 +60,7 @@ $(foreach n,$(PREP_INSTANCES),$(foreach v,SRC PATCH PROBE,$(if $(PREP_$(v)_$(n))
 
 # PREP_INSTANCES= on the sub-make's command line selects the single-instance body there.
 prep_instance_args = PREP_INSTANCES= OFFLINE_BUILD=$(OFFLINE_BUILD) PREPARATION_FORCE_PATCH=$(PREPARATION_FORCE_PATCH) \
+	'PREP_RECOVERY_TARGET=apply_patch_$(1)' \
 	$(foreach v,$(PREP_INSTANCE_VARS),$(if $(PREP_$(v)_$(1)),'PREP_$(v)=$(PREP_$(v)_$(1))'))
 
 define prep_instance_rule
@@ -80,6 +81,7 @@ else
 PREP_STAMP ?= $(PREP_SRC)/.sgx_patched
 PREP_USE_LOCK ?= 1
 PREP_LOCK_FILE ?= $(abspath ./.sgx_prepare.lock)
+PREP_RECOVERY_TARGET ?= apply_patch
 # repo-root path to the submodule, for messages; deduced from the current git prefix if unset.
 PREP_SUBMODULE_PATH ?= $(shell git rev-parse --show-prefix 2>/dev/null)$(PREP_SRC)
 
@@ -174,18 +176,44 @@ PREP_WRITE_STAMP = \
 
 .PHONY: prepare_code check_stale apply_patch ensure_patched
 
-# Fetch when absent: submodule update -f in a git work tree, else clone PREP_CLONE_URL if set,
-# else hard-fail. Drift of a present tree is left to check_stale.
+# Fetch when absent: initialize the submodule in a git work tree, else clone PREP_CLONE_URL if
+# set, else hard-fail. A present source missing its probe is never discarded implicitly; only
+# an initialized submodule can be explicitly reset. Drift of a present tree is left to check_stale.
 prepare_code:
 	$(Q)$(PREP_OFFLINE_GUARD); \
 	$(PREP_LOCK_PREAMBLE); \
 	if [ -f $(PREP_PROBE) ]; then \
 		echo "$(PREP_SRC) already present (a parallel build fetched it); skipping fetch."; exit 0; \
 	fi; \
+	src_exists=0; \
+	if [ -e "$(PREP_SRC)" ] || [ -L "$(PREP_SRC)" ]; then src_exists=1; fi; \
+	if [ $$src_exists -eq 1 ] && [ "$(PREPARATION_FORCE_PATCH)" != "1" ]; then \
+		empty_dir=0; \
+		if [ -d "$(PREP_SRC)" ] && [ ! -L "$(PREP_SRC)" ]; then \
+			if first_entry="$$(find "$(PREP_SRC)" -mindepth 1 -maxdepth 1 -print -quit 2>/dev/null)"; then \
+				[ -z "$$first_entry" ] && empty_dir=1; \
+			fi; \
+		fi; \
+		if [ $$empty_dir -ne 1 ]; then \
+			echo "ERROR: $(PREP_PROBE) is missing, but $(PREP_SRC) already exists and is not"; \
+			echo "       a readable empty directory. Refusing to replace a possibly edited source"; \
+			src_top="$$([ -e "$(PREP_SRC)/.git" ] && git -C "$(PREP_SRC)" rev-parse --show-toplevel 2>/dev/null)"; \
+			if git rev-parse --is-inside-work-tree >/dev/null 2>&1 && \
+			   [ -n "$$src_top" ] && [ "$$src_top" = "$$(cd "$(PREP_SRC)" 2>/dev/null && pwd -P)" ]; then \
+				echo "       tree. Restore the missing file, move the tree aside, or reset just this"; \
+				echo "       source with 'make -C $(CURDIR) $(PREP_RECOVERY_TARGET) PREPARATION_FORCE_PATCH=1'."; \
+			else \
+				echo "       tree, and git cannot reset it here (not an initialized submodule)."; \
+				echo "       Move it aside and re-run."; \
+			fi; \
+			exit 1; \
+		fi; \
+	fi; \
 	if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then \
-		git submodule update -f --init --recursive -- $(PREP_SRC); \
+		force_arg=; [ "$(PREPARATION_FORCE_PATCH)" = "1" ] && force_arg=-f; \
+		git submodule update $$force_arg --init --recursive -- $(PREP_SRC); \
 	elif [ -n "$(PREP_CLONE_URL)" ]; then \
-		rm -rf $(PREP_SRC) && git clone --depth 1 $(if $(PREP_CLONE_REF),-b $(PREP_CLONE_REF)) $(PREP_CLONE_URL) $(PREP_SRC); \
+		git clone --depth 1 $(if $(PREP_CLONE_REF),-b $(PREP_CLONE_REF)) $(PREP_CLONE_URL) $(PREP_SRC); \
 	else \
 		echo "ERROR: $(PREP_SUBMODULE_PATH) is missing, not in a git work tree, and no PREP_CLONE_URL is set to fetch it."; \
 		exit 1; \
@@ -232,14 +260,14 @@ apply_patch: $(CHECK_SOURCE)
 		echo "PREPARATION_FORCE_PATCH=1: resetting $(PREP_SRC) and re-applying $(PREP_PATCH)."; \
 		src_top="$$([ -e $(PREP_SRC)/.git ] && git -C $(PREP_SRC) rev-parse --show-toplevel 2>/dev/null)"; \
 		if [ -z "$$src_top" ] || [ "$$src_top" != "$$(cd $(PREP_SRC) 2>/dev/null && pwd -P)" ]; then \
-			echo "ERROR: $(PREP_SRC) is not a git work tree of its own here, so 'checkout -f' and"; \
+			echo "ERROR: $(PREP_SRC) is not a git work tree of its own here, so 'reset --hard' and"; \
 			echo "       'clean -fdq' would reset and DELETE files through an ENCLOSING repository"; \
 			echo "       instead. Refusing before touching anything. Restore $(PREP_SRC)'s git"; \
 			echo "       metadata (e.g. 'git submodule update --init -- $(PREP_SUBMODULE_PATH)')"; \
 			echo "       and re-run."; \
 			exit 1; \
 		fi; \
-		git -C $(PREP_SRC) checkout -f -- . && git -C $(PREP_SRC) clean -fdq -- . || exit 1; \
+		git -C $(PREP_SRC) reset --hard HEAD && git -C $(PREP_SRC) clean -fdq -- . || exit 1; \
 		out="$$(LC_ALL=C git -C $(PREP_SRC) apply -v ../$(PREP_PATCH) 2>&1)"; rc=$$?; \
 		echo "$$out"; \
 		case "$$out" in *"Skipped patch"*) rc=1 ;; esac; \
