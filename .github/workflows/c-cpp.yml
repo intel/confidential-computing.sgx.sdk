@@ -73,10 +73,7 @@ jobs:
       - name: Check the build-output rules
         shell: bash
         run: |
-          set -euo pipefail
-          command -v python3 >/dev/null || { sudo apt-get update && sudo apt-get install -y --no-install-recommends python3; }
-          python3 build_infrastructure/build-scripts/check-make-verbosity.py --self-test
-          python3 build_infrastructure/build-scripts/check-make-verbosity.py
+          build_infrastructure/build-scripts/check-make-verbosity.sh
 
   build:
     name: "SGX SDK build (${{ matrix.os-name }})"

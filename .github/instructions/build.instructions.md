@@ -83,10 +83,10 @@ diagnose failures with toolchains newer than the ones tested here.
   Also out of scope: the automake `Makefile.am`/`Makefile.in` templates and the
   vendored ittnotify makefile.
 - CI builds with `V=1`, and runs
-  [check-make-verbosity.py](../../build_infrastructure/build-scripts/check-make-verbosity.py),
-  which enforces the `$(Q)`, `SAY`, bare-`@`, progress-line, colour and
-  `VERBOSE` rules. Run it locally after editing a makefile (`--self-test`
-  checks the checker itself). The other rules above are checked in review.
+  [check-make-verbosity.sh](../../build_infrastructure/build-scripts/check-make-verbosity.sh),
+  a best-effort, line-based check of the `$(Q)`, `SAY`, bare-`@`,
+  progress-line, colour and `VERBOSE` rules. Run it locally after editing a
+  makefile. The other rules above are checked in review.
 
 ## Mitigation flavors
 

@@ -2,15 +2,20 @@
 
 Apply this checklist when a change touches a makefile (`Makefile`, `Makefile.*`,
 `*.mk`), a CMake or autotools sub-build, `verbose.mk`, or
-`build_infrastructure/build-scripts/check-make-verbosity.py`.
+`build_infrastructure/build-scripts/check-make-verbosity.sh`.
 
 Build output has two levels, and downstream packagers depend on both.
 By default each build step prints one short line from `$(call SAY,...)`, such as `CXX  <=  sdk/tlibc/foo.cpp` or `LINK =>  build/linux/sgx_sign`, and its command is silenced with `$(Q)`.
 `make V=1` prints every command instead, which is what a packager diagnosing a failure with a newer toolchain needs; CI builds with it.
 The rules are in `.github/instructions/build.instructions.md` and the implementation is `verbose.mk`.
-CI's `check-make-verbosity.py` already rejects a build step that prints its command or has no `SAY` line in its recipe, loud housekeeping, a hand-written `CC <= foo.c` echo, colour codes outside a terminal check, a bare `@` on a line that runs a command, and an assignment to `VERBOSE`, so do not re-report those.
+CI's `check-make-verbosity.sh` already rejects a build step that prints its command or has no `SAY` line in its recipe, loud housekeeping, a hand-written `CC <= foo.c` echo, colour codes outside a terminal check, a bare `@` on a line that runs a command, and an assignment to `VERBOSE`, so do not re-report those.
 Spend the review on what it cannot see:
 
+- **A message line that also does something.**
+  The lint is line-based and ignores shell quoting, so a bare `@` passes whenever the line starts with `echo`, `printf`, `exit`, `true`, `:`, `#` or `$(info ...)`.
+  It does not see what follows: `@echo x; rm y`, `@echo x > file`, `@echo $$(cmd)`, `$(shell ...)` or `@$(info x) cc ...` hide that command under `V=1`.
+- **A recipe line the lint does not read as one.**
+  It checks tab-indented lines only, so an inline recipe (`target: ; @cmd`) and an `@` line in a `define` body that is not tab-indented go unchecked.
 - **A build step the lint does not recognise.**
   It matches the usual tool names, not a project-specific wrapper, a `$(call ...)` macro or a variable that runs the toolchain.
   Such a step must still be silenced with `$(Q)` and announced with `SAY`.
