@@ -28,6 +28,29 @@ PACKAGE_ROOT_PATH:=$(SRCDIR)/build/pkgroot
 USR_LIB_PATH:=/usr/$(notdir $(shell gcc -print-multi-os-directory))/$(shell dpkg-architecture -qDEB_HOST_MULTIARCH 2> /dev/null)
 USR_INC_PATH=/usr/$(INC_DIR)
 
+# Mirrors build_infrastructure/linux/installer/common/libsgx-enclave-common/Makefile:
+# the BOM ships both 91-sgx-enclave.rules and 94-sgx-enclave.rules, and only one
+# may survive in the installed tree, picked by the BUILD host's systemd version
+# (systemd >= 248 defaults to the sgx_enclave 0660/group sgx rule from systemd PR
+# 18944, so 94 - which only adds the /dev/sgx/enclave symlink - is kept instead
+# of 91's MODE=0666 override and legacy out-of-tree driver matches).
+SYSTEMD_VERSION=$(or $(shell rpm -q --info systemd-libs 2> /dev/null | awk '/Version/ {print $$NF}' | awk -F[.-] '{print $$1}'), \
+$(shell rpm -q --info libsystemd0 2> /dev/null | awk '/Version/ {print $$NF}' | awk -F[.-] '{print $$1}'), \
+$(shell dpkg --status libsystemd0 2> /dev/null | awk '/Version/ {print $$NF}' | awk -F[.-] '{print $$1}'),0)
+
+ifeq ($(shell [ $(SYSTEMD_VERSION) -ge 248 ] && echo true),true)
+SGX_UDEV_RULE_DEL=/etc/udev/rules.d/91-sgx-enclave.rules
+else
+SGX_UDEV_RULE_DEL=/etc/udev/rules.d/94-sgx-enclave.rules
+endif
+
+# Note for distribution packagers consuming these install targets (directly or via the
+# SGX psw-dcap/psw-tdx install Makefiles): earlier versions always installed
+# 91-sgx-enclave.rules. On build hosts with systemd >= 248 it is now
+# 94-sgx-enclave.rules. Packaging that removes the installed rule by name can either
+#   - remove both:            rm -f <destdir-root>/etc/udev/rules.d/9[14]-sgx-enclave.rules
+#   - or keep the old output: make ... SYSTEMD_VERSION=0 install-runtime
+
 TEST_COPYABLE = \( -d $1 -a -n "$$(shell ls -A $1 2> /dev/null)" \)
 
 define PRE_INSTALL_TEMPLATE
@@ -77,6 +100,7 @@ install-runtime: $(foreach PKG,$(RUNTIME_PKGS),post_$(PKG))
 	cd $(shell readlink -m $(DESTDIR)/$(ENCLAVE_COMMON_PACKAGE)/$(USR_LIB_PATH))     && \
 	mv libsgx_enclave_common.so libsgx_enclave_common.so.$(ECL_FULL_VER)             && \
 	ln -fs libsgx_enclave_common.so.$(ECL_FULL_VER) libsgx_enclave_common.so.$(ECL_MAJOR_VER)
+	rm -f $(shell readlink -m $(DESTDIR)/$(ENCLAVE_COMMON_PACKAGE))/$(SGX_UDEV_RULE_DEL)
 	cd $(shell readlink -m $(DESTDIR)/$(URTS_PACKAGE)/$(USR_LIB_PATH))      && \
 	mv libsgx_urts.so libsgx_urts.so.$(URTS_FULL_VER)                       && \
 	ln -fs libsgx_urts.so.$(URTS_FULL_VER) libsgx_urts.so.$(URTS_MAJOR_VER) && \
