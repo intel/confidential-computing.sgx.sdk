@@ -39,6 +39,15 @@ done
 
 %changelog
 * @date@ Intel Confidential Computing Team <confidential.computing@intel.com> - @version@-1
+- Release v2.31
+  See https://github.com/intel/confidential-computing.sgx.sdk/releases/tag/sgx_2.31 for full release notes.
+
+- Key changes:
+  1. Extended `sgx_ql_qv_supplemental_t` with Migration TD fields and
+     `tee_report_type`; supplemental data minor version 6 consumers should
+     rebuild against the updated headers.
+
+* Fri Jul 31 2026 Intel Confidential Computing Team <confidential.computing@intel.com> - 2.30.100.1-1
 - Release v2.30
   See https://github.com/intel/confidential-computing.sgx/releases/tag/sgx_2.30 for full release notes.
 

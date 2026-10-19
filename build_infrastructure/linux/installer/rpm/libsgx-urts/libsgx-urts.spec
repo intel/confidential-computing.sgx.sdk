@@ -53,6 +53,14 @@ done
 
 %changelog
 * @date@ Intel Confidential Computing Team <confidential.computing@intel.com> - @version@-1
+- Release v2.31
+  See https://github.com/intel/confidential-computing.sgx.sdk/releases/tag/sgx_2.31 for full release notes.
+
+- Key changes:
+  1. Hardened ELF relocation parsing against malformed offsets.
+  2. Fixed SGX debugger XSAVE handling and exported the uRTS debugger hooks.
+
+* Fri Jul 31 2026 Intel Confidential Computing Team <confidential.computing@intel.com> - 2.30.100.1-1
 - Release v2.30
   See https://github.com/intel/confidential-computing.sgx/releases/tag/sgx_2.30 for full release notes.
 
