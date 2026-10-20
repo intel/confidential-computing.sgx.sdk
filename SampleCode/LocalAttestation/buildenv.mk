@@ -70,8 +70,12 @@ CC ?= gcc
 CXX ?= g++
 
 # turn on cet
-CC_GREAT_EQUAL_8 := $(shell expr "`$(CC) -dumpversion`" \>= "8")
-ifeq ($(CC_GREAT_EQUAL_8), 1)
+# -dumpfullversion -dumpversion returns the full version on all GCC versions
+# (GCC >= 7 changed -dumpversion to only print the major number)
+CC_VERSION := $(shell $(CC) -dumpfullversion -dumpversion 2>/dev/null || $(CC) -dumpversion 2>/dev/null)
+CC_VERSION_MAJOR := $(shell echo $(CC_VERSION) | cut -f1 -d.)
+CC_NO_LESS_THAN_8 := $(shell [ $(CC_VERSION_MAJOR) -ge 8 ] && echo 1 || echo 0)
+ifeq ($(CC_NO_LESS_THAN_8), 1)
     COMMON_FLAGS += -fcf-protection
 endif
 
@@ -128,7 +132,7 @@ COMMON_LDFLAGS := -Wl,-z,relro,-z,now,-z,noexecstack
 # will hide all symbols from dynamic symbol table even if they are marked
 # as `global' in the LD version script.
 ENCLAVE_CFLAGS   = -ffreestanding -nostdinc -fvisibility=hidden -fpie
-ifeq ($(CC_GREAT_EQUAL_8), 1)
+ifeq ($(CC_NO_LESS_THAN_8), 1)
     ENCLAVE_CFLAGS += -fcf-protection
 endif
 ENCLAVE_CXXFLAGS = $(ENCLAVE_CFLAGS) -nostdinc++

@@ -8,8 +8,11 @@ SGX_TRUSTED_INCLUDE_PATH ?= $(SGX_SDK)/include
 SGX_TRUSTED_LIBRARY_PATH ?= $(SGX_SDK)/lib64
 
 CC ?= gcc
-CC_VERSION := $(shell $(CC) -dumpversion)
-CC_NO_LESS_THAN_8 := $(shell expr $(CC_VERSION) \>\= "8")
+# -dumpfullversion -dumpversion returns the full version on all GCC versions
+# (GCC >= 7 changed -dumpversion to only print the major number)
+CC_VERSION := $(shell $(CC) -dumpfullversion -dumpversion 2>/dev/null || $(CC) -dumpversion 2>/dev/null)
+CC_VERSION_MAJOR := $(shell echo $(CC_VERSION) | cut -f1 -d.)
+CC_NO_LESS_THAN_8 := $(shell [ $(CC_VERSION_MAJOR) -ge 8 ] && echo 1 || echo 0)
 
 # Mitigation options
 
