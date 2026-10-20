@@ -179,17 +179,22 @@ INCLUDE :=
 # this will return the path to the file that included the buildenv.mk file
 CUR_DIR := $(realpath $(call parent-dir,$(lastword $(wordlist 2,$(words $(MAKEFILE_LIST)),x $(MAKEFILE_LIST)))))
 
-# Normalize DEBUG so that 0 or empty behaves exactly like "not defined",
-# including for "ifdef DEBUG" checks in sub-makes (drop it from MAKEOVERRIDES/env).
-# After this, a plain "ifdef DEBUG" is correct: defined (non-zero) => debug.
+# Normalize DEBUG: 0 or empty behaves as unset, any other value becomes 1.
+# Drop the original override so recursive makes receive the normalized value.
+# After this, both a plain "ifdef DEBUG" and an explicit "ifeq ($(DEBUG), 1)"
+# agree: defined (always 1) => debug, undefined => release.
 ifneq ($(origin DEBUG),undefined)
-ifeq ($(filter-out 0,$(strip $(DEBUG))),)
-override undefine DEBUG
-override MAKEOVERRIDES := $(filter-out DEBUG=%,$(MAKEOVERRIDES))
-unexport DEBUG
+    override MAKEOVERRIDES := $(filter-out DEBUG=%,$(MAKEOVERRIDES))
+    ifeq ($(filter-out 0,$(strip $(DEBUG))),)
+        override undefine DEBUG
+        unexport DEBUG
+    else
+        override DEBUG := 1
+        export DEBUG
+    endif
 endif
-endif
-ifdef DEBUG
+
+ifeq ($(DEBUG), 1)
     COMMON_FLAGS += -O0 -ggdb -DDEBUG -UNDEBUG
     COMMON_FLAGS += -DSE_DEBUG_LEVEL=SE_TRACE_DEBUG
 else
