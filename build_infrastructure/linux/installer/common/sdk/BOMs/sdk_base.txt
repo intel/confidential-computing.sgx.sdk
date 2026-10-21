@@ -257,6 +257,7 @@ DeliveryName	InstallName	FileCheckSum	FileFeature	FileOwner
 <deliverydir>/SampleCode/SampleAttestedTLS/sgx_socket/include/sgx_socket.edl	<installdir>/package/SampleCode/SampleAttestedTLS/sgx_socket/include/sgx_socket.edl	0	main	STP
 <deliverydir>/SampleCode/SampleAttestedTLS/sgx_socket/include/sys/socket.h	<installdir>/package/SampleCode/SampleAttestedTLS/sgx_socket/include/sys/socket.h	0	main	STP
 <deliverydir>/SampleCode/SampleAttestedTLS/sgx_socket/include/sys/select.h	<installdir>/package/SampleCode/SampleAttestedTLS/sgx_socket/include/sys/select.h	0	main	STP
+<deliverydir>/SampleCode/SampleAttestedTLS/sgx_socket/include/sys/time.h	<installdir>/package/SampleCode/SampleAttestedTLS/sgx_socket/include/sys/time.h	0	main	STP
 <deliverydir>/SampleCode/SampleAttestedTLS/server/Makefile	<installdir>/package/SampleCode/SampleAttestedTLS/server/Makefile	0	main	STP
 <deliverydir>/SampleCode/SampleAttestedTLS/server/tls_server.edl	<installdir>/package/SampleCode/SampleAttestedTLS/server/tls_server.edl	0	main	STP
 <deliverydir>/SampleCode/SampleAttestedTLS/server/enc/enclave.lds	<installdir>/package/SampleCode/SampleAttestedTLS/server/enc/enclave.lds	0	main	STP

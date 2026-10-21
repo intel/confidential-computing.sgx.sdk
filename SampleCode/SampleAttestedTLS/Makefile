@@ -41,7 +41,7 @@ PREPARE_SGXSSL := ./prepare_sgxssl.sh
 SGXSSL_HEADER_CHECK := $(SGXSSL_PKG_PATH)/include/openssl/opensslconf.h
 PREPARE_SGX_SSL:
 	@chmod 755 $(PREPARE_SGXSSL)
-	@test -f $(SGXSSL_PKG_PATH)/lib64/lib$(OpenSSL_Crypto_Library_Name).a && test -f $(SGXSSL_PKG_PATH)/lib64/lib$(OpenSSL_SSL_Library_Name).a && test -f $(SGXSSL_PKG_PATH)/lib64/lib$(SGXSSL_Library_Name).a && test -f $(SGXSSL_HEADER_CHECK) || $(PREPARE_SGXSSL)
+	@SGXSSL_DIR="$(SGXSSL_DIR)" $(PREPARE_SGXSSL) check && test -f $(SGXSSL_PKG_PATH)/lib64/lib$(OpenSSL_Crypto_Library_Name).a && test -f $(SGXSSL_PKG_PATH)/lib64/lib$(OpenSSL_SSL_Library_Name).a && test -f $(SGXSSL_PKG_PATH)/lib64/lib$(SGXSSL_Library_Name).a && test -f $(SGXSSL_HEADER_CHECK) || SGXSSL_DIR="$(SGXSSL_DIR)" $(PREPARE_SGXSSL)
 	@$(info "NOTE: sgxssl prepared")
 
 $(SGXSSL_HEADER_CHECK) : PREPARE_SGX_SSL

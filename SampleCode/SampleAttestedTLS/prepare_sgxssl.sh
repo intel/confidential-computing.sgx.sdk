@@ -30,23 +30,33 @@
 #
 #
 
-ARG1=${1:-build}
+set -euo pipefail
+
 project_dir="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 echo "project_dir is $project_dir"
-sgxssl_dir=$project_dir/sgxssl
+sgxssl_dir=${SGXSSL_DIR:-$project_dir/sgxssl}
+sgx_debug=${SGX_DEBUG:-1}
+mode=${1:-build}
 openssl_out_dir=$sgxssl_dir/openssl_source
-openssl_ver_name=openssl-3.0.20
+openssl_ver_name=openssl-3.5.9
 intel_sgx_ssl_url=https://github.com/intel/intel-sgx-ssl
-# Latest intel-sgx-ssl release tag (OpenSSL 3.0.20) instead of the in-development branch.
-sgxssl_release_tag=3.0_Rev5.3
+sgxssl_release_tag=3.5.9
 build_script=$sgxssl_dir/Linux/build_openssl.sh
+dependency_revision_file=$sgxssl_dir/.sample_dependency_revision
+dependency_revision=$sgxssl_release_tag:$openssl_ver_name
 server_url_path=https://www.openssl.org/source
 full_openssl_url=$server_url_path/$openssl_ver_name.tar.gz
-full_openssl_url_old=$server_url_path/old/3.0/$openssl_ver_name.tar.gz
+
+DependencyRevisionMatches() {
+	[ -f "$build_script" ] &&
+	[ -f "$dependency_revision_file" ] &&
+	[ "$(<"$dependency_revision_file")" = "$dependency_revision" ] &&
+	[ "$(git -C "$sgxssl_dir" describe --tags --exact-match HEAD 2>/dev/null)" = "$sgxssl_release_tag" ]
+}
 
 FileExists() {
-	pushd $sgxssl_dir/Linux/
-	if [ $SGX_DEBUG == 0 ] ; then
+	pushd "$sgxssl_dir/Linux/"
+	if [ "$sgx_debug" = 0 ] ; then
 		echo "build release mode openssl"
 		make clean sgxssl_no_mitigation
 	else
@@ -70,17 +80,17 @@ BuildSslLib() {
 	local ossl_build_dir=$openssl_out_dir/$openssl_ver_name
 	local pkg_lib=$sgxssl_dir/Linux/package/lib64
 	local ssl_out=libsgx_tsgxssl_ssl.a
-	if [ -f $pkg_lib/libsgx_tsgxssl_cryptod.a ]; then
+	if [ -f "$pkg_lib/libsgx_tsgxssl_cryptod.a" ]; then
 		ssl_out=libsgx_tsgxssl_ssld.a
 	fi
-	if [ -f $pkg_lib/$ssl_out ]; then
+	if [ -f "$pkg_lib/$ssl_out" ]; then
 		echo "trusted libssl ($ssl_out) already present, skipping"
 		return 0
 	fi
 	# Reuse upstream's own .init rename argument so the value is provably theirs.
 	local init_rename
-	init_rename=$(grep -o -- '--rename-section[[:space:]]*\.init=[^[:space:]]*' "$build_script" | head -1)
-	if [ -z "$init_rename" ]; then
+	local -a init_rename_args
+	if ! init_rename=$(grep -m 1 -o -- '--rename-section[[:space:]]*\.init=[^[:space:]]*' "$build_script"); then
 		echo "ERROR: could not find the .init rename step in $build_script;" \
 		     "upstream build_openssl.sh format changed, please re-check." >&2
 		exit 1
@@ -88,46 +98,63 @@ BuildSslLib() {
 	echo "building trusted libssl ($ssl_out) for in-enclave TLS"
 	# Same sequence build_openssl.sh runs for libcrypto, applied to libssl:
 	#   make libssl.a -> cp into package/lib64 -> objcopy .init rename
-	make -C $ossl_build_dir libssl.a || exit 1
-	cp $ossl_build_dir/libssl.a $pkg_lib/$ssl_out || exit 1
-	objcopy $init_rename $pkg_lib/$ssl_out || exit 1
+	make -C "$ossl_build_dir" libssl.a
+	cp "$ossl_build_dir/libssl.a" "$pkg_lib/$ssl_out"
+	read -ra init_rename_args <<< "$init_rename"
+	objcopy "${init_rename_args[@]}" "$pkg_lib/$ssl_out"
 	echo "trusted libssl built -> $pkg_lib/$ssl_out"
 }
 
 debug=false
 
-if [ $debug == true ] ; then
+if [ "$debug" = true ] ; then
 	read -n 1 -p "download souce code only, because we need to build ourselves"
 fi
 
-openssl_chksum=c80a01dfc70ece4dc21168932c37739042d404d46ccc81a5986dd75314ecda6f
-rm -f check_sum_openssl.txt
-if [ ! -f $build_script ]; then
-    git clone $intel_sgx_ssl_url -b $sgxssl_release_tag $sgxssl_dir || exit 1  
-fi
-
-if [ ! -f $openssl_out_dir/$openssl_ver_name.tar.gz ]; then
-	wget $full_openssl_url_old -P $openssl_out_dir || wget $full_openssl_url -P $openssl_out_dir || exit 1
-	sha256sum $openssl_out_dir/$openssl_ver_name.tar.gz > $sgxssl_dir/check_sum_openssl.txt
-	echo "downloading OPENSSL source code now..." 
-	grep $openssl_chksum $sgxssl_dir/check_sum_openssl.txt
-	if [ $? -ne 0 ]; then
-    	echo "File $openssl_out_dir/$openssl_ver_name.tar.gz checksum failure"
-        rm -f $openssl_out_dir/$openssl_ver_name.tar.gz
-    	exit -1
+openssl_chksum=603f5602e2eef00d77fbd429d34dcd5822bb301757a1bc9cdb24c670f1eb859a
+if [ "$mode" = "check" ]; then
+	if DependencyRevisionMatches; then
+		exit 0
 	fi
+	exit 1
+fi
+
+if [ -d "$sgxssl_dir" ] && ! DependencyRevisionMatches; then
+	echo "ERROR: existing SGX SSL workspace at $sgxssl_dir does not match" >&2
+	echo "       the required dependency revision $dependency_revision." >&2
+	echo "       Preserve any local changes, then move or remove the directory" >&2
+	echo "       manually and rerun this script." >&2
+	exit 1
+fi
+
+if [ ! -f "$build_script" ]; then
+	git clone --branch "$sgxssl_release_tag" "$intel_sgx_ssl_url" "$sgxssl_dir"
+	printf '%s\n' "$dependency_revision" > "$dependency_revision_file"
+fi
+
+rm -f "$sgxssl_dir/check_sum_openssl.txt"
+if [ ! -f "$openssl_out_dir/$openssl_ver_name.tar.gz" ]; then
+	wget "$full_openssl_url" -P "$openssl_out_dir"
+	echo "downloading OpenSSL source code now..."
+fi
+sha256sum "$openssl_out_dir/$openssl_ver_name.tar.gz" > "$sgxssl_dir/check_sum_openssl.txt"
+if ! grep -qF "$openssl_chksum" "$sgxssl_dir/check_sum_openssl.txt"; then
+	echo "File $openssl_out_dir/$openssl_ver_name.tar.gz checksum failure"
+	rm -f "$openssl_out_dir/$openssl_ver_name.tar.gz"
+	exit 1
 fi
 
 
-if [ "$1" = "nobuild" ]; then
+if [ "$mode" = "nobuild" ]; then
 	exit 0
 fi
 
-if [ $debug == false ] ; then
+if [ "$debug" = false ] ; then
 	echo "only when debug is turned off, can script go here"
 	FileExists
 	BuildSslLib
-	echo "endof of build sgxssl" && exit 0
+	echo "endof of build sgxssl"
+	exit 0
 fi
 
 echo "end of script"
