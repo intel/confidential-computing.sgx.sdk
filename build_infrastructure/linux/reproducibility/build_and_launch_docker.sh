@@ -128,7 +128,7 @@ prepare_sgx_src()
     if [ "$sgx_src" != "" ]; then
         mkdir -p "$sgx_repo" && cp -a "$sgx_src/." "$sgx_repo"
     else
-        git clone -b sgx_2.30 https://github.com/intel/confidential-computing.sgx.sdk.git "$sgx_repo"
+        git clone -b sgx_2.31 https://github.com/intel/confidential-computing.sgx.sdk.git "$sgx_repo"
     fi
 
     cd "$sgx_repo" && make preparation
