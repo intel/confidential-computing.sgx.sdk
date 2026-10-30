@@ -103,8 +103,16 @@ typedef struct _sgx_ql_qv_supplemental_t
             uint16_t major_version;             ///< If this major version doesn't change, the size of the structure may change and new fields appended to the end but old minor version structure can still be 'cast'
                                                 ///< If this major version does change, then the structure has been modified in a way that makes the older definitions non-backwards compatible. i.e. You cannot 'cast' older definitions
             uint16_t minor_version;             ///< If this version changes, new fields have been appended to the end of the previous minor version definition of the structure
-                                                ///< Set to 1 to support SA_List.  Set to 0 to support everything except the SA List
         };
+                                                ///< 1.0 - not supported
+                                                ///< 2.0 - not supported
+                                                ///< 3.0 - initial structure
+                                                ///< 3.1 - SA_List extension
+                                                ///< 3.2 - SA_List increased
+                                                ///< 3.3 - SA_List increased, QE and platform TCB level extension
+                                                ///< 3.4 - TCB date tag behavior extension
+                                                ///< 3.5 - TD-Preserving extension
+                                                ///< 3.6 - TD-Migration extension
     };
     time_t earliest_issue_date;           ///< Earliest issue date of all the collateral (UTC)
     time_t latest_issue_date;             ///< Latest issue date of all the collateral (UTC)
