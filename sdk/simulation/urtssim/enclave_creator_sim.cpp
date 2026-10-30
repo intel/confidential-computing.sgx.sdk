@@ -203,7 +203,9 @@ int EnclaveCreatorSim::initialize(sgx_enclave_id_t enclave_id)
 
     // Initialize the `seed' to `g_global_data_sim'.
     struct timespec ts;
-    clock_gettime(CLOCK_REALTIME, &ts);
+    int ts_ret = clock_gettime(CLOCK_REALTIME, &ts);
+    assert(ts_ret == 0);
+    UNUSED(ts_ret);
     global_data_sim_ptr->seed = (uint64_t)ts.tv_sec * 1000000000ULL  + (uint64_t)ts.tv_nsec; 
     global_data_sim_ptr->secs_ptr = ce->get_secs();
     sgx_cpu_svn_t temp_cpusvn = {{0}};
