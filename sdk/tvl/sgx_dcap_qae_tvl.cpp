@@ -127,6 +127,15 @@ static quote3_error_t tee_verify_appraisal_result(
         return TEE_ERROR_INVALID_PARAMETER;
     }
 
+    /* Validate the policy array lies entirely outside the enclave before reading any
+       element pointer, matching the guard the AUTH_OWNER handler already applies to
+       p_policy_key_list. */
+    if (!sgx_is_outside_enclave(input->input.appraisal.p_policies,
+                                input->input.appraisal.policy_count * sizeof(uint8_t *)))
+    {
+        return TEE_ERROR_INVALID_PARAMETER;
+    }
+
     for (uint8_t i = 0; i < input->input.appraisal.policy_count; i++)
     {
         if (input->input.appraisal.p_policies[i] == NULL)
@@ -541,6 +550,20 @@ quote3_error_t tee_verify_qae_report_and_identity(
             break;
         }
 
+        //Check QaE Identity before parsing any caller-supplied nested input, so a
+        //report from a non-QAE enclave is rejected before untrusted pointers are touched.
+        //
+        ret = enclave_identity_verify(
+            QAE_PRODID,
+            LEAST_QAE_ISVSVN,
+            p_qae_report,
+            qae_isvsvn_threshold,
+            true);
+        if(ret != TEE_SUCCESS)
+        {
+            break;
+        }
+
         switch(input->mode){
 
             //Mode APPRAISAL: QAE Appraisal - should be used along with API `tee_appraise_verification_token`
@@ -558,21 +581,9 @@ quote3_error_t tee_verify_qae_report_and_identity(
                 ret = tee_verify_auth_audit_result(input, qae_report_info);
                 break;
             default:
+                ret = TEE_ERROR_INVALID_PARAMETER;
                 break;
         }
-        if(ret != TEE_SUCCESS)
-        {
-            break;
-        }
-
-        //Check QaE Identity
-        //
-        ret = enclave_identity_verify(
-            QAE_PRODID,
-            LEAST_QAE_ISVSVN,
-            p_qae_report,
-            qae_isvsvn_threshold,
-            true);
     } while (0);
 
     return ret;
