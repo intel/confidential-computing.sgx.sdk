@@ -87,6 +87,39 @@ static volatile sgx_spinlock_t g_work_queue_lock = SGX_SPINLOCK_INITIALIZER;
 /* This TLS variable is used to store every thread's unique Identity */
 __thread pthread_info pthread_info_tls = {NULL, NULL, {0, 0, 0, 0, 0, 0, 0, 0}, SGX_SUCCESS};
 
+static bool _pthread_remove_work_item(pthread_t thread)
+{
+    bool removed = false;
+    volatile sgx_pthread_common_queue_elm_t *prev = NULL;
+    volatile sgx_pthread_common_queue_elm_t *cur = NULL;
+
+    if (thread == NULL)
+        return false;
+
+    sgx_spin_lock(&g_work_queue_lock);
+    cur = g_work_queue.first;
+    while (cur != NULL) {
+        if (cur == &thread->common_queue_elm) {
+            if (prev == NULL) {
+                g_work_queue.first = cur->next;
+            } else {
+                prev->next = cur->next;
+            }
+
+            if (g_work_queue.last == cur) {
+                g_work_queue.last = prev;
+            }
+
+            removed = true;
+            break;
+        }
+        prev = cur;
+        cur = cur->next;
+    }
+    sgx_spin_unlock(&g_work_queue_lock);
+    return removed;
+}
+
 bool _pthread_enabled(void)
 {
     if(is_tcs_binding_mode() == false)
@@ -118,6 +151,7 @@ sgx_status_t _pthread_tls_get_state(void)
 void _pthread_wakeup_join(void* ms)
 {
     pthread_t thread = pthread_info_tls.m_pthread;
+    bool need_free = false;
     if(NULL == thread)
         //do nothing
         return;
@@ -133,7 +167,18 @@ void _pthread_wakeup_join(void* ms)
     }
     thread->state = _STATE_WAKEDUP;
     thread->tid = NULL;
+    // Deferred-cleanup path: creator-side error handling could not safely free
+    // this descriptor (already in-flight), so worker-exit performs final free
+    // when no joiner is present.
+    if((thread->auto_free != 0) && (thread->joiner_td == WAITER_TD_NULL)) {
+        pthread_info_tls.m_pthread = NULL;
+        need_free = true;
+    }
     sgx_spin_unlock(&thread->lock);
+
+    if(need_free)
+        free(thread);
+
     return;
 }
 
@@ -221,6 +266,7 @@ int pthread_create(pthread_t *threadp, const pthread_attr_t *attr,
     thread->lock = SGX_SPINLOCK_INITIALIZER;
     thread->tid = NULL;
     thread->retval = NULL;
+    thread->auto_free = 0;
     thread->joiner_td = WAITER_TD_NULL;   /* clear the waiter's TD, the  joiner_td value is dynamic according to the joiner thread*/
     thread->creater_td = (sgx_thread_t)get_thread_data();
     thread->state = _STATE_PREPARING;
@@ -232,23 +278,9 @@ int pthread_create(pthread_t *threadp, const pthread_attr_t *attr,
     sgx_status_t ret = SGX_ERROR_UNEXPECTED;
     pthread_create_ocall((int*)&ret, (unsigned long long)TD2TCS((sgx_thread_t)get_thread_data()));
     if(SGX_SUCCESS != ret) {
-        //ERROR
-        //Delete an element from the header of the work queue
-        volatile sgx_pthread_common_queue_elm_t *elm = NULL;
-        SGX_THREAD_QUEUE_GET_HEADER(&g_work_queue, elm, &g_work_queue_lock);
-        if(NULL != elm) {
-            pthread_t target_thread = container_of(elm, pthread, common_queue_elm);
-            if(pthread_equal(target_thread, thread)) {
-                retValue = (SGX_ERROR_OUT_OF_TCS == ret) ? EAGAIN : EINVAL;
-                goto pthread_create_error;
-            }else {
-                //Notify the remote thread/local thread that need exit with an ERROR code.
-                sgx_spin_lock(&target_thread->lock);
-                target_thread->state = (SGX_ERROR_OUT_OF_TCS == ret) ? _STATE_ERROR_OUT_OF_TCS : _STATE_ERROR_UNEXPECTED;
-                sgx_spin_unlock(&target_thread->lock);
-                _pthread_wakeup(target_thread->creater_td);
-            }
-        }
+        // Strict fail-stop: OCALL create failure is treated as a fatal integrity
+        // condition under hostile scheduling assumptions.
+        abort();
     } 
 
     //Wait until the "start_routine" has been executed by new created thread.
@@ -278,8 +310,29 @@ int pthread_create(pthread_t *threadp, const pthread_attr_t *attr,
     return 0;
 
 pthread_create_error:
+    // Shared cleanup path for non-fatal create failures that happen after
+    // OCALL success (e.g. wait timeout, propagated worker error state).
+    // Try to remove the exact descriptor from the work queue; if it is already
+    // in-flight, defer free to the worker-exit path via auto_free.
     *threadp = NULL;
-    free(thread);
+
+    if(_pthread_remove_work_item(thread)) {
+        free(thread);
+        return retValue;
+    }
+
+    sgx_spin_lock(&thread->lock);
+    // This branch can be reached if worker-side execution raced ahead, completed,
+    // and marked the descriptor as WAKEDUP before creator-side error cleanup.
+    // With no joiner present, freeing here is safe.
+    if((thread->state == _STATE_WAKEDUP) && (thread->joiner_td == WAITER_TD_NULL)) {
+        sgx_spin_unlock(&thread->lock);
+        free(thread);
+        return retValue;
+    }
+    thread->auto_free = 1;
+    sgx_spin_unlock(&thread->lock);
+
     return retValue;
 }
 

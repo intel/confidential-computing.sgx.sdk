@@ -73,10 +73,21 @@ typedef enum {
     _STATE_ERROR_UNEXPECTED,
 } _pthread_state;
 
+/*
+ * Internal SDK thread descriptor.
+ *
+ * This layout is private to the trusted runtime implementation and is not
+ * a stable ABI. It may change across revisions as long as components are
+ * rebuilt together.
+ *
+ * Thread-local state (pthread_info::m_pthread) stores only a pointer to this
+ * descriptor, not an embedded copy.
+ */
 typedef struct _pthread
 {
     volatile sgx_spinlock_t    lock;
     volatile _pthread_state    state;
+    volatile uint32_t          auto_free;
     sgx_thread_t         joiner_td;    /* The thread's TD who execute join for this target thread */
     sgx_thread_t         creater_td;
     struct _sgx_pthread_common_queue_elm_t   common_queue_elm;
