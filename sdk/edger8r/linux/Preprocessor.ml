@@ -51,8 +51,8 @@ let read_process (command : string) : Unix.process_status * string =
 
 (*Return None if gcc not found, caller should handle it*)
 let processor_macro ( full_path : string) : string option=
-  let gcc_path = snd (read_process "which gcc") in
-  if not (String.contains gcc_path  '/' ) then
+  let (status, gcc_path) = read_process "command -v gcc" in
+  if status <> WEXITED 0 || String.trim gcc_path = "" then
     (eprintf "warning: preprocessor is not found\n"; None)
   else
     let command = sprintf "gcc -x c -E -P \"%s\" 2>/dev/null" full_path in

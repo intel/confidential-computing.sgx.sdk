@@ -83,7 +83,7 @@ rm -fr %{?buildroot}/%{name}-dev
 
 %post
 trigger_udev() {
-    if ! which udevadm &> /dev/null; then
+    if ! command -v udevadm &> /dev/null; then
         return 0
     fi
     udevadm control --reload || :
