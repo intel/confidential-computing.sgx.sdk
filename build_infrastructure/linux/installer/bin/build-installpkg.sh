@@ -83,11 +83,15 @@ TEMPLATE_FILE=$SCRIPT_DIR/install-sgx-"$INSTALLER_TYPE".bin.tmpl
 INSTALLER_NAME=${BIN_OUT_DIR}/sgx_linux_"${PACKAGE_SUFFIX}"_"$INSTALLER_TYPE"_"$v".bin
 l=$(wc -l $TEMPLATE_FILE | awk '{print $1}')
 l=$(($l+1))
+# Packaged as lib64/libsgx_urts.so; the installer links it under this name.
+URTS_SONAME=$(objdump -p "$BUILD_DIR/libsgx_urts_deploy.so" | awk '$1 == "SONAME" {print $2}')
+[[ -n "$URTS_SONAME" ]] || { echo "ERROR: cannot read the SONAME of $BUILD_DIR/libsgx_urts_deploy.so"; exit 1; }
 
 sed -e "s:@linenum@:$l:" \
     -e "s:@md5sum@:$m:"  \
     -e "s:@arch@:$ARCH:"  \
     -e "s:@sdk_version@:$v:"  \
+    -e "s:@urts_soname@:$URTS_SONAME:"  \
     $TEMPLATE_FILE > $INSTALLER_NAME
 
 cat ${SCRIPT_DIR}/${TARBALL_NAME} >> $INSTALLER_NAME

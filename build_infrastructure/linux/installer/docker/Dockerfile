@@ -92,9 +92,9 @@ ARG SDK_INSTALL_DIR
 # SGX_VERSION picks the SDK release: empty = latest/linux-latest, else sgx-linux/<version>/distro. See README.md.
 ARG SGX_VERSION=
 # [2.1] Install the build toolchain (build-essential = make + gcc/g++ + binutils).
-# The SDK installer needs `make' (runs the package's `make install INSTALLER_FORMAT=BIN') and
-# `objdump' (binutils, to symlink libsgx_urts.so by SONAME); gcc/g++ are then used to build the
-# samples in the next stage.
+# The SDK installer needs `make' (runs the package's `make install INSTALLER_FORMAT=BIN'), and
+# installers built before the SONAME was resolved at packaging time also need `objdump' (binutils,
+# to symlink libsgx_urts.so by SONAME); gcc/g++ are then used to build the samples in the next stage.
 RUN apt-get install -y build-essential
 
 # [2.2] Get the SDK installer (default: download from 01.org, or reuse a staged sdk_installer.bin) and install it under SDK_INSTALL_DIR.
