@@ -200,6 +200,9 @@ uint32_t sl_uswitchless_start_workers(struct sl_uswitchless* handle,
     sl_call_mngr_register_calls(&handle->us_ocall_mngr,
                                  (const sl_call_table_t*)ocall_table);
 
+    /* Workers read us_init_finished before using the OCALL table, so publish
+     * the table first. */
+    sgx_mfence();
     handle->us_init_finished = 1;
 
     sl_workers_run_threads(&handle->us_uworkers);

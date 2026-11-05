@@ -82,7 +82,7 @@ static void* worker_waker(void* thread_data)
 
     while (!handle->us_should_stop)
     {
-        if (handle->us_wake_workers == 1)
+        if (handle->us_wake_workers == 1 && handle->us_init_finished)
         {
             wake_all_threads(&handle->us_uworkers);
             handle->us_wake_workers = 0;
@@ -115,6 +115,18 @@ void sleep_this_thread(struct sl_workers* workers, bool notify)
 void wake_all_threads(struct sl_workers* workers)
 {
     BUG_ON(workers->handle->us_init_finished == 0);
+    futex(&workers->should_wake, FUTEX_WAKE, INT_MAX);
+}
+
+/* Wake all workers for good when stopping them; this may happen before
+ * initialization has finished (enclave destroyed before its first ECall, or
+ * worker start-up failed). Setting should_wake makes any later FUTEX_WAIT in
+ * sleep_this_thread() return immediately, so a worker that has not reached
+ * its futex wait yet cannot miss the wake-up and block pthread_join(). */
+static void wake_all_threads_to_stop(struct sl_workers* workers)
+{
+    BUG_ON(workers->handle->us_should_stop != 1);
+    workers->should_wake = 1;
     futex(&workers->should_wake, FUTEX_WAKE, INT_MAX);
 }
 
@@ -154,7 +166,16 @@ static void* run_worker(void* thread_data)
      * */
     sleep_this_thread(workers, false);
 
-    BUG_ON(workers->handle->us_init_finished == 0);
+    /* The enclave can post a switchless OCall, and get this thread woken up,
+     * before sl_uswitchless_start_workers() has registered the OCall table.
+     * A futex wait can also return spuriously. Keep sleeping until
+     * initialization has finished, so the table is never used while NULL. */
+    while (!workers->handle->us_init_finished && !workers->handle->us_should_stop)
+    {
+        sleep_this_thread(workers, false);
+    }
+
+    BUG_ON(!workers->handle->us_should_stop && workers->handle->us_init_finished == 0);
         
     /* Main loop of worker thread */
     while (!workers->handle->us_should_stop)
@@ -216,7 +237,7 @@ uint32_t sl_workers_init_threads(struct sl_workers* workers)
     return 0;
 on_error:
     workers->handle->us_should_stop = 1;
-    wake_all_threads(workers);
+    wake_all_threads_to_stop(workers);
     for (; ti < num_started; ti++)
         pthread_join(workers->threads[ti], NULL);
     return (uint32_t)ret;
@@ -237,8 +258,7 @@ void sl_workers_kill_threads(struct sl_workers* workers)
     {
         sl_workers_kill_waker(workers->handle);
     }
-    workers->should_wake = 1;
-    wake_all_threads(workers);
+    wake_all_threads_to_stop(workers);
     for (; ti < workers->num_all; ti++)
     {
         pthread_join(workers->threads[ti], NULL);
