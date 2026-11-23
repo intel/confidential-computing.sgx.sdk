@@ -86,6 +86,9 @@ grep -v "^%{_install_path}" >> %{_specdir}/listfiles || :
      `tee_report_type` in supplemental data minor version 6.
   3. Added security hardening and bug fixes across uRTS, Protected FS,
      the SGX debugger and trusted runtime libraries.
+  4. Fixed a switchless start-up race in which an untrusted worker could crash
+     the host process. The fix is in the static `libsgx_uswitchless.a`;
+     applications using switchless calls must be relinked to pick it up.
 
 * Fri Jul 31 2026 Intel Confidential Computing Team <confidential.computing@intel.com> - 2.30.100.1-1
 - Release v2.30
